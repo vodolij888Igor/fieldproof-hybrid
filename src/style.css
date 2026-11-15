@@ -1,0 +1,129 @@
+:root {
+  color-scheme: light;
+  --bg: #f3f1ec;
+  --ink: #1c1b19;
+  --muted: #5c574f;
+  --line: #d4cfc4;
+  --panel: #fffdf8;
+  --accent: #0b5f4b;
+  --danger: #8a1f1f;
+  --ok: #1f5c2e;
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  line-height: 1.45;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at top left, #e7efe9 0%, transparent 40%),
+    linear-gradient(180deg, #f7f4ee 0%, var(--bg) 100%);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+main {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+h1,
+h2 {
+  margin: 0 0 0.5rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  color: var(--muted);
+  margin: 0 0 1.5rem;
+}
+
+section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 1rem 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.button-row {
+  display: grid;
+  gap: 0.65rem;
+}
+
+@media (min-width: 640px) {
+  .button-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+button {
+  appearance: none;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#config-status {
+  border-left: 4px solid var(--line);
+}
+
+#config-status.ok {
+  border-left-color: var(--ok);
+}
+
+#config-status.error {
+  border-left-color: var(--danger);
+}
+
+#config-status p {
+  margin: 0.25rem 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) 1fr;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+}
+
+dt {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+dd {
+  margin: 0;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.9rem;
+  word-break: break-word;
+}
+
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.86rem;
+  background: #1c1b19;
+  color: #f4f0e8;
+  padding: 0.9rem 1rem;
+  min-height: 10rem;
+}

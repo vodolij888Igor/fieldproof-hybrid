@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FieldProof Hybrid Inference Spike</title>
+  </head>
+  <body>
+    <main>
+      <h1>Firebase AI Logic Hybrid Inference Spike</h1>
+      <p class="lede">
+        Isolated technical validation harness for on-device / in-cloud hybrid
+        inference. Not a product UI.
+      </p>
+
+      <section id="config-status" aria-live="polite"></section>
+
+      <section class="diagnostics" aria-labelledby="diagnostics-heading">
+        <h2 id="diagnostics-heading">Diagnostics</h2>
+        <dl id="diagnostics"></dl>
+      </section>
+
+      <section class="controls" aria-labelledby="controls-heading">
+        <h2 id="controls-heading">Tests</h2>
+        <div class="button-row">
+          <button type="button" id="btn-init-device" disabled>
+            A. Initialize device model
+          </button>
+          <button type="button" id="btn-only-on-device" disabled>
+            B. Test ONLY_ON_DEVICE
+          </button>
+          <button type="button" id="btn-only-in-cloud" disabled>
+            C. Test ONLY_IN_CLOUD
+          </button>
+          <button type="button" id="btn-prefer-on-device" disabled>
+            D. Test PREFER_ON_DEVICE
+          </button>
+        </div>
+      </section>
+
+      <section class="results" aria-labelledby="results-heading">
+        <h2 id="results-heading">Results</h2>
+        <pre id="results" role="status" aria-live="polite">
+No tests run yet.
+        </pre>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

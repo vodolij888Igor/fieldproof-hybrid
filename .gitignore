@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+
+# Vite / env (never commit secrets or local config)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs / debug
+*.log
+npm-debug.log*
+.DS_Store
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+
+# TypeScript incremental
+*.tsbuildinfo

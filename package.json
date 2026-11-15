@@ -1,0 +1,19 @@
+{
+  "name": "fieldproof-hybrid-spike",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Minimal Firebase AI Logic Hybrid Inference technical validation harness",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "firebase": "^12.5.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vite": "^7.1.12"
+  }
+}
