@@ -10,16 +10,29 @@ import {
   GoogleAIBackend,
   InferenceMode,
   type GenerativeModel,
+  type ModelParams,
+  type OnDeviceParams,
 } from "firebase/ai";
 import { isLocalhost, loadSpikeConfig, type SpikeConfig } from "./config";
+import { ISSUE_JSON_SCHEMA } from "./issue-schema";
 
 export { InferenceMode, SDK_VERSION };
+
+export interface CreateModelOptions {
+  /** Configure hybrid structured JSON (cloud schema + on-device responseConstraint). */
+  structuredIssueJson?: boolean;
+  /** Declare text+image expectedInputs for on-device multimodal requests. */
+  multimodalImage?: boolean;
+}
 
 export interface FirebaseServices {
   app: FirebaseApp;
   appCheck: AppCheck;
   config: SpikeConfig;
-  createModel: (mode: InferenceMode) => GenerativeModel;
+  createModel: (
+    mode: InferenceMode,
+    options?: CreateModelOptions,
+  ) => GenerativeModel;
 }
 
 let services: FirebaseServices | null = null;
@@ -61,11 +74,41 @@ export function initializeFirebaseServices(): FirebaseServices {
     app,
     appCheck,
     config,
-    createModel(mode: InferenceMode) {
-      // Override retired default gemini-2.5-flash-lite for cloud / hybrid fallback.
+    createModel(mode: InferenceMode, options: CreateModelOptions = {}) {
+      const inCloudParams: ModelParams = {
+        // Override retired default gemini-2.5-flash-lite for cloud / hybrid fallback.
+        model: "gemini-3.5-flash-lite",
+      };
+      const onDeviceParams: OnDeviceParams = {};
+
+      if (options.structuredIssueJson) {
+        inCloudParams.generationConfig = {
+          responseMimeType: "application/json",
+          responseSchema: ISSUE_JSON_SCHEMA,
+        };
+        onDeviceParams.promptOptions = {
+          responseConstraint: ISSUE_JSON_SCHEMA,
+        };
+      }
+
+      if (options.multimodalImage) {
+        onDeviceParams.createOptions = {
+          expectedInputs: [
+            { type: "text", languages: ["en"] },
+            { type: "image" },
+          ],
+          expectedOutputs: [{ type: "text", languages: ["en"] }],
+        };
+      }
+
+      const hasOnDeviceParams =
+        onDeviceParams.promptOptions != null ||
+        onDeviceParams.createOptions != null;
+
       return getGenerativeModel(ai, {
         mode,
-        inCloudParams: { model: "gemini-3.5-flash-lite" },
+        inCloudParams,
+        ...(hasOnDeviceParams ? { onDeviceParams } : {}),
       });
     },
   };

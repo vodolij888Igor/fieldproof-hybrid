@@ -7,7 +7,10 @@ import {
 } from "./firebase";
 import {
   initializeDeviceModelWithProgress,
+  runCombinedJpegStructuredTest,
+  runImageInferenceTest,
   runInferenceTest,
+  runStructuredJsonTest,
   type DeviceModelInitResult,
   type InferenceTestResult,
 } from "./ai-test";
@@ -26,12 +29,40 @@ const btnOnlyInCloud = document.querySelector<HTMLButtonElement>(
 const btnPreferOnDevice = document.querySelector<HTMLButtonElement>(
   "#btn-prefer-on-device",
 );
+const btnJpegOnDevice = document.querySelector<HTMLButtonElement>(
+  "#btn-jpeg-on-device",
+);
+const btnPngOnDevice = document.querySelector<HTMLButtonElement>(
+  "#btn-png-on-device",
+);
+const btnJpegInCloud = document.querySelector<HTMLButtonElement>(
+  "#btn-jpeg-in-cloud",
+);
+const btnJsonOnDevice = document.querySelector<HTMLButtonElement>(
+  "#btn-json-on-device",
+);
+const btnJsonInCloud = document.querySelector<HTMLButtonElement>(
+  "#btn-json-in-cloud",
+);
+const btnCombinedOnDevice = document.querySelector<HTMLButtonElement>(
+  "#btn-combined-on-device",
+);
+const btnCombinedInCloud = document.querySelector<HTMLButtonElement>(
+  "#btn-combined-in-cloud",
+);
 
 const buttons = [
   btnInit,
   btnOnlyOnDevice,
   btnOnlyInCloud,
   btnPreferOnDevice,
+  btnJpegOnDevice,
+  btnPngOnDevice,
+  btnJpegInCloud,
+  btnJsonOnDevice,
+  btnJsonInCloud,
+  btnCombinedOnDevice,
+  btnCombinedInCloud,
 ].filter((b): b is HTMLButtonElement => b != null);
 
 function setBusy(busy: boolean): void {
@@ -109,12 +140,27 @@ function formatInferenceResult(label: string, result: InferenceTestResult): stri
   const lines = [
     `=== ${label} ===`,
     `ok: ${result.ok}`,
+    `gate: ${result.gate ?? "n/a"}`,
     `requestedMode: ${result.requestedMode}`,
     `inferenceSource: ${result.inferenceSource ?? "n/a"}`,
     `elapsedMs: ${result.elapsedMs}`,
   ];
+  if (result.imageMimeType) {
+    lines.push(`imageMimeType: ${result.imageMimeType}`);
+  }
+  if (result.structured != null) {
+    lines.push(`structuredRequested: ${result.structured}`);
+  }
   if (result.responseText != null) {
     lines.push(`responseText: ${result.responseText}`);
+  }
+  if (result.jsonValidation) {
+    const v = result.jsonValidation;
+    lines.push(`jsonParsed: ${v.parsed}`);
+    lines.push(`jsonSchemaValid: ${v.schemaValid}`);
+    lines.push(`missingFields: ${v.missingFields.join(", ") || "(none)"}`);
+    lines.push(`typeErrors: ${v.typeErrors.join(", ") || "(none)"}`);
+    lines.push(`proposalNote: ${v.note}`);
   }
   if (result.error) {
     lines.push(`error: ${result.error}`);
@@ -149,9 +195,9 @@ async function onInitDeviceModel(): Promise<void> {
   }
 }
 
-async function onInferenceTest(
+async function runLabeledTest(
   label: string,
-  mode: InferenceMode,
+  runner: () => Promise<InferenceTestResult>,
 ): Promise<void> {
   lastRequestedMode = label;
   renderDiagnostics({ inferenceSource: "pending…" });
@@ -159,8 +205,7 @@ async function onInferenceTest(
   appendResults(`Running ${label}…`);
 
   try {
-    const result = await runInferenceTest(mode);
-    // Replace the trailing "Running…" line with the full result block.
+    const result = await runner();
     if (resultsEl) {
       const body = resultsEl.textContent ?? "";
       const cleaned = body.replace(new RegExp(`\\n?Running ${label}…\\s*$`), "");
@@ -172,6 +217,11 @@ async function onInferenceTest(
       inferenceSource: result.inferenceSource ?? "n/a",
       "Last action": result.ok ? `${label} succeeded` : `${label} failed`,
       ...(result.error ? { "Last error": result.error } : {}),
+      ...(result.jsonValidation
+        ? {
+            "JSON valid": String(result.jsonValidation.schemaValid),
+          }
+        : {}),
     });
   } finally {
     setBusy(false);
@@ -224,7 +274,7 @@ function bootstrap(): void {
     showConfigOk(config.firebase.projectId);
     setBusy(false);
     writeResults(
-      "Ready. Use A to initialize the on-device model from a user click, then run B/C/D.",
+      "Ready. GATE 1: A then B/C/D. GATE 2: E–K (synthetic image + structured JSON). No automatic inference.",
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -241,15 +291,54 @@ function bootstrap(): void {
     void onInitDeviceModel();
   });
   btnOnlyOnDevice?.addEventListener("click", () => {
-    void onInferenceTest("B. ONLY_ON_DEVICE", InferenceMode.ONLY_ON_DEVICE);
+    void runLabeledTest("B. ONLY_ON_DEVICE", () =>
+      runInferenceTest(InferenceMode.ONLY_ON_DEVICE),
+    );
   });
   btnOnlyInCloud?.addEventListener("click", () => {
-    void onInferenceTest("C. ONLY_IN_CLOUD", InferenceMode.ONLY_IN_CLOUD);
+    void runLabeledTest("C. ONLY_IN_CLOUD", () =>
+      runInferenceTest(InferenceMode.ONLY_IN_CLOUD),
+    );
   });
   btnPreferOnDevice?.addEventListener("click", () => {
-    void onInferenceTest(
-      "D. PREFER_ON_DEVICE",
-      InferenceMode.PREFER_ON_DEVICE,
+    void runLabeledTest("D. PREFER_ON_DEVICE", () =>
+      runInferenceTest(InferenceMode.PREFER_ON_DEVICE),
+    );
+  });
+
+  btnJpegOnDevice?.addEventListener("click", () => {
+    void runLabeledTest("E. JPEG ONLY_ON_DEVICE", () =>
+      runImageInferenceTest(InferenceMode.ONLY_ON_DEVICE, "image/jpeg"),
+    );
+  });
+  btnPngOnDevice?.addEventListener("click", () => {
+    void runLabeledTest("F. PNG ONLY_ON_DEVICE", () =>
+      runImageInferenceTest(InferenceMode.ONLY_ON_DEVICE, "image/png"),
+    );
+  });
+  btnJpegInCloud?.addEventListener("click", () => {
+    void runLabeledTest("G. JPEG ONLY_IN_CLOUD", () =>
+      runImageInferenceTest(InferenceMode.ONLY_IN_CLOUD, "image/jpeg"),
+    );
+  });
+  btnJsonOnDevice?.addEventListener("click", () => {
+    void runLabeledTest("H. Structured JSON ONLY_ON_DEVICE", () =>
+      runStructuredJsonTest(InferenceMode.ONLY_ON_DEVICE),
+    );
+  });
+  btnJsonInCloud?.addEventListener("click", () => {
+    void runLabeledTest("I. Structured JSON ONLY_IN_CLOUD", () =>
+      runStructuredJsonTest(InferenceMode.ONLY_IN_CLOUD),
+    );
+  });
+  btnCombinedOnDevice?.addEventListener("click", () => {
+    void runLabeledTest("J. Combined JPEG + JSON ONLY_ON_DEVICE", () =>
+      runCombinedJpegStructuredTest(InferenceMode.ONLY_ON_DEVICE),
+    );
+  });
+  btnCombinedInCloud?.addEventListener("click", () => {
+    void runLabeledTest("K. Combined JPEG + JSON ONLY_IN_CLOUD", () =>
+      runCombinedJpegStructuredTest(InferenceMode.ONLY_IN_CLOUD),
     );
   });
 }

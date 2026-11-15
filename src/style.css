@@ -43,6 +43,12 @@ h2 {
   margin: 0 0 1.5rem;
 }
 
+.section-note {
+  color: var(--muted);
+  margin: 0 0 0.85rem;
+  font-size: 0.95rem;
+}
+
 section {
   background: var(--panel);
   border: 1px solid var(--line);

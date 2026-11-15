@@ -69,6 +69,8 @@ Keep the debug token private. Never commit it. Never display it in the UI. If le
 
 ## Test controls
 
+### GATE 1 — text hybrid
+
 | Control | Action |
 | --- | --- |
 | **A. Initialize device model** | User-click call to `initializeDeviceModel()` with progress |
@@ -76,15 +78,27 @@ Keep the debug token private. Never commit it. Never display it in the UI. If le
 | **C. ONLY_IN_CLOUD** | `InferenceMode.ONLY_IN_CLOUD` + `generateContent` |
 | **D. PREFER_ON_DEVICE** | `InferenceMode.PREFER_ON_DEVICE` + fallback behavior |
 
+### GATE 2 — image + structured JSON (synthetic fixtures only)
+
+| Control | Action |
+| --- | --- |
+| **E. JPEG ONLY_ON_DEVICE** | Synthetic JPEG + multimodal `generateContent` |
+| **F. PNG ONLY_ON_DEVICE** | Synthetic PNG + multimodal `generateContent` |
+| **G. JPEG ONLY_IN_CLOUD** | Synthetic JPEG cloud multimodal |
+| **H. Structured JSON ONLY_ON_DEVICE** | `onDeviceParams.promptOptions.responseConstraint` |
+| **I. Structured JSON ONLY_IN_CLOUD** | `inCloudParams.generationConfig.responseMimeType` + `responseSchema` |
+| **J/K. Combined JPEG + JSON** | Multimodal + structured (on-device / in-cloud) |
+
 Each inference test reports:
 
 - requested mode
 - actual `result.response.inferenceSource` from the SDK
 - `result.response.text()`
 - elapsed time
+- JSON parse / required-field validation (structured tests)
 - real errors (with sensitive values redacted)
 
-Success is only claimed when the SDK returns a valid result. Sources are never hardcoded.
+Success is only claimed when the SDK returns a valid result. Sources are never hardcoded. AI JSON is always an **unverified proposal**. No automatic cloud/device inference — founder clicks only.
 
 ## Build check
 
