@@ -39,7 +39,11 @@ export interface StoredIssue {
   updatedAt: string;
   inferenceSource: string;
   humanConfirmed: boolean;
+  /** Honest provenance; missing on legacy docs defaults via normalizeStoredIssue. */
+  imageProvenance: "synthetic_fixture" | "user_upload" | null;
   syntheticFixtureId: string | null;
+  userImageFileName: string | null;
+  userImageMimeType: string | null;
   aiSuggestedLocation: string | null;
   clientSubmissionId: string | null;
   /**
@@ -173,11 +177,31 @@ export function normalizeStoredIssue(
     inferenceSource,
     humanConfirmed,
     syntheticFixtureId: readOptionalString(raw.syntheticFixtureId),
+    imageProvenance: readImageProvenance(raw),
+    userImageFileName: readOptionalString(raw.userImageFileName),
+    userImageMimeType: readOptionalString(raw.userImageMimeType),
     aiSuggestedLocation: readOptionalString(raw.aiSuggestedLocation),
     clientSubmissionId: readOptionalString(raw.clientSubmissionId),
     responsiblePerson: readOptionalString(raw.responsiblePerson),
     readinessCondition: readOptionalString(raw.readinessCondition),
   };
+}
+
+function readImageProvenance(
+  raw: Record<string, unknown>,
+): "synthetic_fixture" | "user_upload" | null {
+  const value = raw.imageProvenance;
+  if (value === "synthetic_fixture" || value === "user_upload") {
+    return value;
+  }
+  // Legacy documents: fixture id present ⇒ synthetic; otherwise unknown.
+  if (readOptionalString(raw.syntheticFixtureId)) {
+    return "synthetic_fixture";
+  }
+  if (readOptionalString(raw.userImageFileName)) {
+    return "user_upload";
+  }
+  return null;
 }
 
 /** Display helper — never invents an owner name. */

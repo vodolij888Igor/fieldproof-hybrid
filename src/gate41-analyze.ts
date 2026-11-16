@@ -1,30 +1,50 @@
+import type { InlineDataPart } from "firebase/ai";
 import { InferenceMode, getFirebaseServices } from "./firebase";
-import { getSyntheticJpegPart, getSyntheticPngPart } from "./fixtures";
+import { getFixtureInlinePart } from "./fixtures";
 import { validateIssueJson } from "./issue-schema";
 import { redactSensitive } from "./redact";
+import { buildAnalyzePrompt } from "./domain/analyze-prompt";
 import {
   findForbiddenCompletionClaims,
-  mimeFromFixtureId,
   validateWorkerCapture,
   type AiIssueProposalView,
   type WorkerCaptureInput,
 } from "./domain/issue";
+import { bytesToBase64 } from "./domain/user-image";
 
-function buildAnalyzePrompt(worker: WorkerCaptureInput): string {
-  return [
-    "You are assisting a construction field issue capture tool.",
-    "Return ONLY a structured issue proposal JSON matching the schema.",
-    "Treat every field as an unverified proposal requiring human review.",
-    "Do NOT claim that work was completed, material was received, or safety was verified.",
-    "The location field is an AI suggestion only; the worker location below is authoritative and will override it.",
-    `Worker note: ${worker.workerNote}`,
-    `Worker location (authoritative): ${worker.locationLabel}`,
-    "Synthetic fixture: two pipe segments with a missing coupling (not a real jobsite photo).",
-  ].join("\n");
+export { buildAnalyzePrompt } from "./domain/analyze-prompt";
+
+/** Session-only user image bytes for Analyze — never persisted. */
+export interface AnalyzeImagePayload {
+  /** Required when worker.image.kind === "user_upload". */
+  userImageBytes?: Uint8Array;
+}
+
+async function resolveInlineImagePart(
+  worker: WorkerCaptureInput,
+  payload: AnalyzeImagePayload,
+): Promise<InlineDataPart> {
+  if (worker.image.kind === "synthetic_fixture") {
+    return getFixtureInlinePart(worker.image.fixtureId);
+  }
+  const bytes = payload.userImageBytes;
+  if (!bytes || bytes.byteLength === 0) {
+    throw new Error("User upload selected but image bytes are missing from the session.");
+  }
+  if (bytes.byteLength !== worker.image.byteLength) {
+    throw new Error("User upload byte length does not match the active capture session.");
+  }
+  return {
+    inlineData: {
+      mimeType: worker.image.mimeType,
+      data: bytesToBase64(bytes),
+    },
+  };
 }
 
 export async function analyzeIssueWithHybridAi(
   input: WorkerCaptureInput,
+  payload: AnalyzeImagePayload = {},
 ): Promise<
   | { ok: true; view: AiIssueProposalView }
   | { ok: false; error: string; elapsedMs: number }
@@ -37,11 +57,7 @@ export async function analyzeIssueWithHybridAi(
 
   try {
     const { createModel } = getFirebaseServices();
-    const mime = mimeFromFixtureId(capture.value.fixtureId);
-    const imagePart =
-      mime === "image/jpeg"
-        ? await getSyntheticJpegPart()
-        : await getSyntheticPngPart();
+    const imagePart = await resolveInlineImagePart(capture.value, payload);
 
     // Prefer on-device with documented cloud fallback.
     const model = createModel(InferenceMode.PREFER_ON_DEVICE, {

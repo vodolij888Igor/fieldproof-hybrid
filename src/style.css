@@ -237,6 +237,98 @@ summary:focus-visible,
   font-size: 0.75rem;
 }
 
+.synthetic-badge {
+  margin: 0 0 0.85rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px dashed var(--line);
+  background: #f7f5f1;
+  color: var(--muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+}
+
+.capture-grid {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.capture-attachment-hint {
+  margin: 0 0 0.75rem;
+}
+
+.hybrid-privacy-note {
+  margin: 0 0 0.85rem;
+  padding: 0.55rem 0.7rem;
+  border-left: 3px solid var(--accent);
+  background: #f7f5f1;
+}
+
+.user-image-preview {
+  margin: 0 0 0.75rem;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.user-image-preview img {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  border: 1px solid var(--line);
+  background: #f3f3f1;
+}
+
+.user-image-preview figcaption {
+  margin: 0.5rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.demo-examples {
+  margin: 1.25rem 0 0.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  background: #faf9f7;
+}
+
+.demo-examples > summary {
+  cursor: pointer;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.5rem;
+}
+
+.demo-examples[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+.scenario-preview {
+  margin: 0 0 0.75rem;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.scenario-preview img {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  border: 1px solid var(--line);
+  background: #f3f3f1;
+}
+
+.scenario-preview figcaption {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.capture-sample-row {
+  margin-bottom: 0.5rem;
+}
+
 .banner {
   margin: 0.75rem 0;
   padding: 0.65rem 0.75rem;

@@ -1,14 +1,42 @@
 import type { IssueProposal } from "../issue-schema";
+import {
+  isKnownFixtureId,
+  mimeFromFixtureId as mimeFromScenarioFixtureId,
+} from "./scenarios";
+import type { UserImageMime } from "./user-image";
 
-export type FixtureId = "synthetic-jpeg-missing-coupling" | "synthetic-png-missing-coupling";
+export type FixtureId =
+  | "synthetic-jpeg-generic-field"
+  | "synthetic-png-generic-field"
+  | "synthetic-jpeg-missing-coupling"
+  | "synthetic-png-missing-coupling"
+  | "synthetic-jpeg-area-inaccessible"
+  | "synthetic-png-area-inaccessible"
+  | "synthetic-jpeg-damaged-fitting"
+  | "synthetic-png-damaged-fitting";
 
 export type IssueStatus = "OPEN";
 
+export type ImageProvenance = "synthetic_fixture" | "user_upload";
+
+/**
+ * Authoritative capture image reference.
+ * Bytes for user uploads live only in the analyze session — never in Firestore.
+ */
+export type CaptureImageRef =
+  | { kind: "synthetic_fixture"; fixtureId: FixtureId }
+  | {
+      kind: "user_upload";
+      mimeType: UserImageMime;
+      fileName: string;
+      byteLength: number;
+    };
+
 export interface WorkerCaptureInput {
-  fixtureId: FixtureId;
   workerNote: string;
   /** Authoritative worker location. Use "unknown" when not known. */
   locationLabel: string;
+  image: CaptureImageRef;
 }
 
 export interface AiIssueProposalView {
@@ -36,7 +64,14 @@ export interface ConfirmedOpenIssue {
   updatedAt: string;
   inferenceSource: string;
   humanConfirmed: true;
-  syntheticFixtureId: FixtureId;
+  /**
+   * Honest image provenance. User upload bytes are never stored.
+   * syntheticFixtureId is set only for synthetic fixtures; null for user uploads.
+   */
+  imageProvenance: ImageProvenance;
+  syntheticFixtureId: FixtureId | null;
+  userImageFileName: string | null;
+  userImageMimeType: UserImageMime | null;
   aiSuggestedLocation: string;
   clientSubmissionId: string;
 }
@@ -62,6 +97,41 @@ export function normalizeWorkerLocation(raw: string): string {
   return trimmed;
 }
 
+export function validateCaptureImageRef(
+  image: CaptureImageRef,
+): { ok: true; value: CaptureImageRef } | { ok: false; error: string } {
+  if (image.kind === "synthetic_fixture") {
+    if (!isKnownFixtureId(image.fixtureId)) {
+      return {
+        ok: false,
+        error: "Select an approved synthetic demo fixture (JPEG or PNG).",
+      };
+    }
+    return { ok: true, value: image };
+  }
+  if (image.kind === "user_upload") {
+    if (image.mimeType !== "image/jpeg" && image.mimeType !== "image/png") {
+      return { ok: false, error: "Only JPEG and PNG uploads are supported." };
+    }
+    if (!image.fileName.trim()) {
+      return { ok: false, error: "Uploaded image is missing a file name." };
+    }
+    if (image.byteLength <= 0) {
+      return { ok: false, error: "Uploaded image has no data." };
+    }
+    return {
+      ok: true,
+      value: {
+        kind: "user_upload",
+        mimeType: image.mimeType,
+        fileName: image.fileName.trim(),
+        byteLength: image.byteLength,
+      },
+    };
+  }
+  return { ok: false, error: "Capture image source is missing." };
+}
+
 export function validateWorkerCapture(
   input: WorkerCaptureInput,
 ): { ok: true; value: WorkerCaptureInput } | { ok: false; error: string } {
@@ -72,18 +142,16 @@ export function validateWorkerCapture(
   if (note.length > 2000) {
     return { ok: false, error: "Worker note must be at most 2000 characters." };
   }
-  if (
-    input.fixtureId !== "synthetic-jpeg-missing-coupling" &&
-    input.fixtureId !== "synthetic-png-missing-coupling"
-  ) {
-    return { ok: false, error: "Select a synthetic JPEG or PNG fixture." };
+  const imageCheck = validateCaptureImageRef(input.image);
+  if (!imageCheck.ok) {
+    return imageCheck;
   }
   return {
     ok: true,
     value: {
-      fixtureId: input.fixtureId,
       workerNote: note,
       locationLabel: normalizeWorkerLocation(input.locationLabel),
+      image: imageCheck.value,
     },
   };
 }
@@ -135,6 +203,7 @@ export function validateEditableProposal(
 /**
  * Build the confirmed OPEN issue draft.
  * Worker location is always authoritative; AI location is stored only as suggestion metadata.
+ * User image bytes are never persisted.
  */
 export function buildConfirmedOpenIssue(params: {
   proposalSessionId: string;
@@ -163,6 +232,7 @@ export function buildConfirmedOpenIssue(params: {
 
   const now = params.nowIso ?? new Date().toISOString();
   const locationLabel = workerCheck.value.locationLabel;
+  const image = workerCheck.value.image;
 
   const issue: ConfirmedOpenIssue = {
     id: params.proposalSessionId,
@@ -178,7 +248,12 @@ export function buildConfirmedOpenIssue(params: {
     updatedAt: now,
     inferenceSource: params.inferenceSource,
     humanConfirmed: true,
-    syntheticFixtureId: workerCheck.value.fixtureId,
+    imageProvenance:
+      image.kind === "user_upload" ? "user_upload" : "synthetic_fixture",
+    syntheticFixtureId:
+      image.kind === "synthetic_fixture" ? image.fixtureId : null,
+    userImageFileName: image.kind === "user_upload" ? image.fileName : null,
+    userImageMimeType: image.kind === "user_upload" ? image.mimeType : null,
     aiSuggestedLocation: params.aiSuggestedLocation,
     clientSubmissionId: params.proposalSessionId,
   };
@@ -194,6 +269,7 @@ export function buildConfirmedOpenIssue(params: {
   return { ok: true, issue, audit };
 }
 
+/** @deprecated Prefer fixtureIdForScenario — kept for GATE 2 diagnostic helpers. */
 export function fixtureIdFromMime(
   mime: "image/jpeg" | "image/png",
 ): FixtureId {
@@ -205,7 +281,5 @@ export function fixtureIdFromMime(
 export function mimeFromFixtureId(
   fixtureId: FixtureId,
 ): "image/jpeg" | "image/png" {
-  return fixtureId === "synthetic-jpeg-missing-coupling"
-    ? "image/jpeg"
-    : "image/png";
+  return mimeFromScenarioFixtureId(fixtureId);
 }

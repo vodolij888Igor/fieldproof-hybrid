@@ -1,22 +1,105 @@
 import type { InlineDataPart } from "firebase/ai";
+import type { FixtureId } from "./domain/issue";
+import {
+  SCENARIO_VISUAL_KEYS,
+  mimeFromFixtureId,
+  scenarioIdFromFixtureId,
+  tryScenarioIdFromFixtureId,
+  type FixtureMime,
+  type ScenarioId,
+} from "./domain/scenarios";
 
-export type FixtureMime = "image/jpeg" | "image/png";
+/** Validate encoded fixture bytes match the declared MIME (JPEG SOI / PNG signature). */
+export function validateEncodedImageBytes(
+  mimeType: FixtureMime,
+  bytes: Uint8Array,
+): boolean {
+  if (bytes.byteLength < 8) {
+    return false;
+  }
+  if (mimeType === "image/jpeg") {
+    return bytes[0] === 0xff && bytes[1] === 0xd8;
+  }
+  return (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  );
+}
+
+export function visualKeyForScenario(scenarioId: ScenarioId): string {
+  return SCENARIO_VISUAL_KEYS[scenarioId];
+}
+
+const FIXTURE_WIDTH = 640;
+const FIXTURE_HEIGHT = 360;
+
+function paintSyntheticBanner(
+  ctx: CanvasRenderingContext2D,
+  subtitle: string,
+): void {
+  ctx.fillStyle = "#1c1b19";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("SYNTHETIC DEMO DATA — not a real project photo", 16, 26);
+  ctx.font = "13px sans-serif";
+  ctx.fillText(subtitle, 16, 48);
+}
 
 /**
- * Deterministic synthetic diagram: two pipe segments with a visible gap
- * (missing coupling). Drawn in-browser; not a real jobsite photograph.
+ * Generic trade-agnostic field observation placeholder (not a demo case).
  */
-function drawMissingCouplingDiagram(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  ctx.fillStyle = "#e8eef2";
+function drawGenericFieldIssue(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+): void {
+  ctx.fillStyle = "#f4f2ee";
   ctx.fillRect(0, 0, w, h);
+  paintSyntheticBanner(ctx, "Generic field issue placeholder");
+
+  // Clipboard / observation board — trade-agnostic
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#2b3338";
+  ctx.lineWidth = 2;
+  const bx = w / 2 - 110;
+  const by = h / 2 - 70;
+  ctx.fillRect(bx, by, 220, 160);
+  ctx.strokeRect(bx, by, 220, 160);
+  ctx.fillStyle = "#c4b8a8";
+  ctx.fillRect(bx + 70, by - 14, 80, 18);
+  ctx.strokeRect(bx + 70, by - 14, 80, 18);
 
   ctx.fillStyle = "#1c1b19";
-  ctx.font = "16px sans-serif";
-  ctx.fillText("SYNTHETIC FIXTURE — not a real project photo", 16, 28);
-  ctx.font = "14px sans-serif";
-  ctx.fillText("Two pipe segments with MISSING coupling", 16, 50);
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("FIELD OBSERVATION", bx + 36, by + 40);
+  ctx.font = "12px sans-serif";
+  ctx.fillText("Trade-agnostic capture", bx + 42, by + 68);
+  ctx.fillText("Describe any relevant", bx + 48, by + 92);
+  ctx.fillText("field exception or issue", bx + 42, by + 112);
 
-  const y = h / 2;
+  ctx.fillStyle = "#5a6b75";
+  ctx.font = "11px sans-serif";
+  ctx.fillText("Not limited to any single trade", bx + 28, by + 140);
+}
+
+/**
+ * Demo case 1 — Missing Pipe Coupling: two separated pipe ends with a gap.
+ */
+function drawMissingPipeCoupling(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+): void {
+  ctx.fillStyle = "#e8eef2";
+  ctx.fillRect(0, 0, w, h);
+  paintSyntheticBanner(ctx, "Case 1: Missing Pipe Coupling");
+
+  const y = h / 2 + 10;
   const pipeH = 36;
   const left = { x: 40, w: 170 };
   const right = { x: w - 210, w: 170 };
@@ -32,7 +115,6 @@ function drawMissingCouplingDiagram(ctx: CanvasRenderingContext2D, w: number, h:
   ctx.strokeRect(left.x, y - pipeH / 2, left.w, pipeH);
   ctx.strokeRect(right.x, y - pipeH / 2, right.w, pipeH);
 
-  // Emphasize the missing coupling gap.
   ctx.strokeStyle = "#b00020";
   ctx.setLineDash([8, 6]);
   ctx.lineWidth = 3;
@@ -49,17 +131,181 @@ function drawMissingCouplingDiagram(ctx: CanvasRenderingContext2D, w: number, h:
   ctx.fillText("PIPE B", right.x + 50, y + 5);
 }
 
-async function canvasToInlineData(
+/**
+ * Demo case 2 — Area Inaccessible: work zone blocked by scaffolding/barriers.
+ */
+function drawAreaInaccessible(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+): void {
+  ctx.fillStyle = "#f0ebe3";
+  ctx.fillRect(0, 0, w, h);
+  paintSyntheticBanner(ctx, "Case 2: Area Inaccessible");
+
+  // Floor / corridor
+  ctx.fillStyle = "#cfc4b4";
+  ctx.fillRect(0, h - 70, w, 70);
+
+  // Target equipment cabinet (behind barrier)
+  ctx.fillStyle = "#6d7f8c";
+  ctx.fillRect(w - 170, h - 210, 110, 140);
+  ctx.strokeStyle = "#2b3338";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(w - 170, h - 210, 110, 140);
+  ctx.fillStyle = "#1c1b19";
+  ctx.font = "12px sans-serif";
+  ctx.fillText("EQUIPMENT", w - 155, h - 140);
+
+  // Scaffolding frame
+  ctx.strokeStyle = "#8a5a12";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(90, h - 70);
+  ctx.lineTo(90, h - 250);
+  ctx.lineTo(280, h - 250);
+  ctx.lineTo(280, h - 70);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(90, h - 160);
+  ctx.lineTo(280, h - 160);
+  ctx.moveTo(90, h - 210);
+  ctx.lineTo(280, h - 210);
+  ctx.stroke();
+
+  // Diagonal braces
+  ctx.beginPath();
+  ctx.moveTo(90, h - 70);
+  ctx.lineTo(280, h - 160);
+  ctx.moveTo(90, h - 160);
+  ctx.lineTo(280, h - 250);
+  ctx.stroke();
+
+  // Barrier boards
+  ctx.fillStyle = "#d97706";
+  ctx.fillRect(70, h - 100, 240, 18);
+  ctx.fillRect(70, h - 125, 240, 18);
+  ctx.fillStyle = "#1c1b19";
+  ctx.font = "bold 13px sans-serif";
+  ctx.fillText("ACTIVE WORK — DO NOT ENTER", 88, h - 112);
+
+  ctx.fillStyle = "#b00020";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("ZONE BLOCKED BY SCAFFOLDING", 70, h - 270);
+}
+
+/**
+ * Demo case 3 — Damaged Fitting: cracked fitting on a continuous pipe.
+ */
+function drawDamagedFitting(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+): void {
+  ctx.fillStyle = "#e7eef6";
+  ctx.fillRect(0, 0, w, h);
+  paintSyntheticBanner(ctx, "Case 3: Damaged Fitting");
+
+  const y = h / 2 + 20;
+  const pipeH = 34;
+
+  // Continuous pipe
+  ctx.fillStyle = "#4f646f";
+  ctx.fillRect(50, y - pipeH / 2, w - 100, pipeH);
+  ctx.strokeStyle = "#243036";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(50, y - pipeH / 2, w - 100, pipeH);
+
+  // Fitting body
+  const fx = w / 2 - 42;
+  const fy = y - 42;
+  ctx.fillStyle = "#7a8790";
+  ctx.fillRect(fx, fy, 84, 84);
+  ctx.strokeStyle = "#1c1b19";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(fx, fy, 84, 84);
+
+  // Crack
+  ctx.strokeStyle = "#b00020";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(fx + 18, fy + 12);
+  ctx.lineTo(fx + 34, fy + 40);
+  ctx.lineTo(fx + 28, fy + 58);
+  ctx.lineTo(fx + 55, fy + 72);
+  ctx.stroke();
+
+  // Crack emphasis marks
+  ctx.setLineDash([4, 4]);
+  ctx.strokeRect(fx - 10, fy - 10, 104, 104);
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#b00020";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("CRACKED FITTING", fx - 8, fy - 18);
+
+  ctx.fillStyle = "#1c1b19";
+  ctx.font = "12px sans-serif";
+  ctx.fillText("PIPE RUN", 70, y + 5);
+}
+
+function drawDemoScenario(
+  ctx: CanvasRenderingContext2D,
+  scenarioId: ScenarioId,
+  w: number,
+  h: number,
+): void {
+  // Visual key is recorded on-canvas so demo scenes stay auditable as distinct.
+  const visualKey = visualKeyForScenario(scenarioId);
+  switch (scenarioId) {
+    case "missing-pipe-coupling":
+      drawMissingPipeCoupling(ctx, w, h);
+      break;
+    case "area-inaccessible":
+      drawAreaInaccessible(ctx, w, h);
+      break;
+    case "damaged-fitting":
+      drawDamagedFitting(ctx, w, h);
+      break;
+    default: {
+      const _exhaustive: never = scenarioId;
+      throw new Error(`Unsupported demo scenario: ${_exhaustive}`);
+    }
+  }
+  ctx.fillStyle = "#6b6560";
+  ctx.font = "10px sans-serif";
+  ctx.fillText(`scene:${visualKey}`, 16, h - 12);
+}
+
+function drawFixture(
+  ctx: CanvasRenderingContext2D,
+  fixtureId: FixtureId,
+  w: number,
+  h: number,
+): void {
+  if (fixtureId.includes("generic-field")) {
+    drawGenericFieldIssue(ctx, w, h);
+    ctx.fillStyle = "#6b6560";
+    ctx.font = "10px sans-serif";
+    ctx.fillText("scene:generic-field-observation", 16, h - 12);
+    return;
+  }
+  const scenarioId = scenarioIdFromFixtureId(fixtureId);
+  drawDemoScenario(ctx, scenarioId, w, h);
+}
+
+async function encodeCanvas(
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
   mimeType: FixtureMime,
-): Promise<InlineDataPart> {
+): Promise<{ dataUrl: string; inline: InlineDataPart; byteLength: number }> {
   const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 360;
+  canvas.width = FIXTURE_WIDTH;
+  canvas.height = FIXTURE_HEIGHT;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     throw new Error("Canvas 2D context unavailable; cannot build synthetic fixture.");
   }
-  drawMissingCouplingDiagram(ctx, canvas.width, canvas.height);
+  draw(ctx, canvas.width, canvas.height);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -93,27 +339,92 @@ async function canvasToInlineData(
     throw new Error("Synthetic fixture base64 payload missing.");
   }
 
+  // Approximate decoded byte length from base64 (without padding).
+  const padding = (base64.match(/=+$/) || [""])[0].length;
+  const byteLength = Math.floor((base64.length * 3) / 4) - padding;
+
   return {
-    inlineData: {
-      mimeType,
-      data: base64,
+    dataUrl,
+    byteLength,
+    inline: {
+      inlineData: {
+        mimeType,
+        data: base64,
+      },
     },
   };
 }
 
-let jpegPart: InlineDataPart | null = null;
-let pngPart: InlineDataPart | null = null;
+const partCache = new Map<FixtureId, InlineDataPart>();
+const previewCache = new Map<FixtureId, string>();
 
-export async function getSyntheticJpegPart(): Promise<InlineDataPart> {
-  if (!jpegPart) {
-    jpegPart = await canvasToInlineData("image/jpeg");
+export async function getFixtureInlinePart(
+  fixtureId: FixtureId,
+): Promise<InlineDataPart> {
+  const cached = partCache.get(fixtureId);
+  if (cached) {
+    return cached;
   }
-  return jpegPart;
+  const mime = mimeFromFixtureId(fixtureId);
+  const encoded = await encodeCanvas(
+    (ctx, w, h) => drawFixture(ctx, fixtureId, w, h),
+    mime,
+  );
+  partCache.set(fixtureId, encoded.inline);
+  previewCache.set(fixtureId, encoded.dataUrl);
+  return encoded.inline;
 }
 
-export async function getSyntheticPngPart(): Promise<InlineDataPart> {
-  if (!pngPart) {
-    pngPart = await canvasToInlineData("image/png");
+export async function getFixturePreviewDataUrl(
+  fixtureId: FixtureId,
+): Promise<string> {
+  const cached = previewCache.get(fixtureId);
+  if (cached) {
+    return cached;
   }
-  return pngPart;
+  await getFixtureInlinePart(fixtureId);
+  const dataUrl = previewCache.get(fixtureId);
+  if (!dataUrl) {
+    throw new Error(`Preview missing for fixture ${fixtureId}`);
+  }
+  return dataUrl;
+}
+
+export async function getFixtureImageMeta(fixtureId: FixtureId): Promise<{
+  fixtureId: FixtureId;
+  mimeType: FixtureMime;
+  scenarioId: ScenarioId | null;
+  byteLength: number;
+  hasJpegSoi: boolean;
+  hasPngSignature: boolean;
+  validSignature: boolean;
+}> {
+  const mime = mimeFromFixtureId(fixtureId);
+  const scenarioId = tryScenarioIdFromFixtureId(fixtureId);
+  const encoded = await encodeCanvas(
+    (ctx, w, h) => drawFixture(ctx, fixtureId, w, h),
+    mime,
+  );
+  const raw = atob(encoded.inline.inlineData.data);
+  const bytes = Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
+  const valid = validateEncodedImageBytes(mime, bytes);
+  return {
+    fixtureId,
+    mimeType: mime,
+    scenarioId,
+    byteLength: bytes.byteLength,
+    hasJpegSoi: mime === "image/jpeg" && valid,
+    hasPngSignature: mime === "image/png" && valid,
+    validSignature: valid,
+  };
+}
+
+/** GATE 2 diagnostics — missing-coupling JPEG. */
+export async function getSyntheticJpegPart(): Promise<InlineDataPart> {
+  return getFixtureInlinePart("synthetic-jpeg-missing-coupling");
+}
+
+/** GATE 2 diagnostics — missing-coupling PNG. */
+export async function getSyntheticPngPart(): Promise<InlineDataPart> {
+  return getFixtureInlinePart("synthetic-png-missing-coupling");
 }
