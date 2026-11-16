@@ -185,6 +185,22 @@ export function displayResponsiblePerson(issue: StoredIssue): string {
   return issue.responsiblePerson ?? "Unassigned";
 }
 
+/**
+ * Explain that an issue still exists but is hidden by the active board filter.
+ * Used when a transition moves the record out of the current status filter.
+ */
+export function formatIssueHiddenByFilterMessage(
+  issue: StoredIssue,
+  filters: BoardFilters,
+): string {
+  const filterLabel = filters.status;
+  const suggestions =
+    issue.status === "VERIFIED_CLOSED"
+      ? `Switch Status filter to VERIFIED_CLOSED or ALL.`
+      : `Switch Status filter to ${issue.status}, ALL_UNRESOLVED, or ALL.`;
+  return `Issue ${issue.id} still exists with status ${issue.status}, but is hidden by the current board filter (${filterLabel}). ${suggestions}`;
+}
+
 export function filterStoredIssues(
   issues: StoredIssue[],
   filters: BoardFilters,

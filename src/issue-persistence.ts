@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   getFirestore,
+  runTransaction,
   setDoc,
   type Firestore,
 } from "firebase/firestore";
@@ -18,6 +19,7 @@ import type {
 import {
   normalizeStoredIssue,
   sortIssuesByCreatedAtDesc,
+  type IssueLifecycleStatus,
   type StoredIssue,
 } from "./domain/board";
 import {
@@ -25,6 +27,12 @@ import {
   sortAuditEventsNewestFirst,
   type StoredAuditEvent,
 } from "./domain/detail";
+import {
+  evaluateLifecyclePersistence,
+  type PersistLifecycleEvaluation,
+  type PersistLifecycleRequest,
+} from "./domain/lifecycle-persist";
+import type { LifecycleAuditEvent } from "./domain/lifecycle";
 import { redactSensitive } from "./redact";
 
 const ISSUES_COLLECTION = "issues";
@@ -133,14 +141,148 @@ export function getPersistenceStatus(): FirestorePersistenceStatus {
   return status;
 }
 
-function requireEmulatorDb(): Firestore {
-  if (!db || !emulatorConnected || !status.ready) {
+/**
+ * Fail closed: GATE 4.4b writes are emulator-only.
+ * Demo roles are not production authorization.
+ */
+export function assertEmulatorWritesAllowed(): void {
+  if (
+    !db ||
+    !emulatorConnected ||
+    !status.ready ||
+    !status.usingEmulator ||
+    !status.host ||
+    !status.port
+  ) {
+    const detail = status.message || "Firestore emulator configuration is absent or uncertain.";
     throw new Error(
-      status.message ||
-        "Firestore emulator is not ready. Start it with: npx firebase-tools emulators:start --only firestore",
+      `GATE 4.4b refused write: ${detail} Emulator-only; production writes are disabled.`,
+    );
+  }
+}
+
+function requireEmulatorDb(): Firestore {
+  assertEmulatorWritesAllowed();
+  if (!db) {
+    throw new Error(
+      "Firestore emulator is not ready. Start it with: npx firebase-tools emulators:start --only firestore",
     );
   }
   return db;
+}
+
+export type PersistLifecycleTransitionResult =
+  | {
+      ok: true;
+      issue: StoredIssue;
+      audit: LifecycleAuditEvent;
+      auditEventId: string;
+      alreadyApplied: boolean;
+    }
+  | Extract<PersistLifecycleEvaluation, { ok: false }>;
+
+function readOptionalStatus(value: unknown): IssueLifecycleStatus | null {
+  return typeof value === "string" ? (value as IssueLifecycleStatus) : null;
+}
+
+/**
+ * GATE 4.4b — atomically persist a human lifecycle transition + audit event.
+ * All reads occur before writes inside runTransaction.
+ * Re-evaluates against the persisted issue via applyLifecycleTransition.
+ */
+export async function persistLifecycleTransition(
+  request: PersistLifecycleRequest,
+): Promise<PersistLifecycleTransitionResult> {
+  let firestore: Firestore;
+  try {
+    firestore = requireEmulatorDb();
+  } catch (err) {
+    return {
+      ok: false,
+      code: "EMULATOR_REQUIRED",
+      error:
+        err instanceof Error
+          ? err.message
+          : "GATE 4.4b refused write: Firestore emulator is required.",
+    };
+  }
+
+  const issueRef = doc(firestore, ISSUES_COLLECTION, request.issueId);
+  const auditRef = doc(
+    firestore,
+    ISSUES_COLLECTION,
+    request.issueId,
+    AUDIT_SUBCOLLECTION,
+    request.clientRequestId.trim(),
+  );
+
+  try {
+    return await runTransaction(firestore, async (transaction) => {
+      const issueSnap = await transaction.get(issueRef);
+      const auditSnap = await transaction.get(auditRef);
+
+      const persistedIssue = issueSnap.exists()
+        ? normalizeStoredIssue(issueSnap.data(), issueSnap.id)
+        : null;
+
+      const existingAudit = auditSnap.exists()
+        ? {
+            exists: true as const,
+            previousStatus: readOptionalStatus(auditSnap.data()?.previousStatus),
+            nextStatus: readOptionalStatus(auditSnap.data()?.nextStatus),
+            issueId:
+              typeof auditSnap.data()?.issueId === "string"
+                ? (auditSnap.data()?.issueId as string)
+                : issueSnap.id,
+          }
+        : { exists: false as const };
+
+      const evaluation = evaluateLifecyclePersistence({
+        persistedIssue,
+        existingAudit,
+        request,
+      });
+
+      if (!evaluation.ok) {
+        return evaluation;
+      }
+
+      if (!evaluation.needsWrite) {
+        return {
+          ok: true as const,
+          issue: evaluation.issue,
+          audit: evaluation.audit,
+          auditEventId: evaluation.auditEventId,
+          alreadyApplied: true,
+        };
+      }
+
+      // Writes only after all reads. Update approved lifecycle fields only.
+      transaction.update(issueRef, {
+        status: evaluation.issue.status,
+        blocker: evaluation.issue.blocker,
+        updatedAt: evaluation.issue.updatedAt,
+      });
+      transaction.set(auditRef, {
+        ...evaluation.audit,
+        clientRequestId: evaluation.auditEventId,
+      });
+
+      return {
+        ok: true as const,
+        issue: evaluation.issue,
+        audit: evaluation.audit,
+        auditEventId: evaluation.auditEventId,
+        alreadyApplied: false,
+      };
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      code: "PERSISTENCE_FAILED",
+      error: formatPersistenceError(err),
+    };
+  }
 }
 
 export async function saveConfirmedOpenIssue(

@@ -4,6 +4,7 @@ import {
   collectResponsibleOptions,
   displayResponsiblePerson,
   filterStoredIssues,
+  formatIssueHiddenByFilterMessage,
   normalizeStoredIssue,
   type StoredIssue,
 } from "./board";
@@ -115,11 +116,18 @@ describe("filterStoredIssues", () => {
       responsiblePerson: null,
       createdAt: "2026-11-12T12:00:00.000Z",
     }),
+    sample({
+      id: "5",
+      status: "REOPENED",
+      blocker: false,
+      responsiblePerson: null,
+      createdAt: "2026-11-11T12:00:00.000Z",
+    }),
   ];
 
   it("defaults to unresolved statuses only", () => {
     const filtered = filterStoredIssues(issues, DEFAULT_BOARD_FILTERS);
-    expect(filtered.map((i) => i.id).sort()).toEqual(["1", "2", "4"]);
+    expect(filtered.map((i) => i.id).sort()).toEqual(["1", "2", "4", "5"]);
   });
 
   it("can explicitly include VERIFIED_CLOSED", () => {
@@ -130,13 +138,48 @@ describe("filterStoredIssues", () => {
     expect(filtered.map((i) => i.id)).toEqual(["3"]);
   });
 
+  it("shows REOPENED under unresolved and REOPENED filters, not VERIFIED_CLOSED", () => {
+    expect(
+      filterStoredIssues(issues, {
+        ...DEFAULT_BOARD_FILTERS,
+        status: "REOPENED",
+      }).map((i) => i.id),
+    ).toEqual(["5"]);
+    expect(
+      filterStoredIssues(issues, {
+        ...DEFAULT_BOARD_FILTERS,
+        status: "VERIFIED_CLOSED",
+      }).map((i) => i.id),
+    ).toEqual(["3"]);
+    expect(
+      filterStoredIssues(issues, {
+        ...DEFAULT_BOARD_FILTERS,
+        status: "ALL_UNRESOLVED",
+      })
+        .map((i) => i.id)
+        .includes("5"),
+    ).toBe(true);
+  });
+
+  it("explains when a reopened issue is hidden by a closed-status filter", () => {
+    const reopened = issues[4];
+    const message = formatIssueHiddenByFilterMessage(reopened, {
+      ...DEFAULT_BOARD_FILTERS,
+      status: "VERIFIED_CLOSED",
+    });
+    expect(message).toContain(reopened.id);
+    expect(message).toContain("REOPENED");
+    expect(message).toContain("hidden by the current board filter");
+    expect(message).toContain("ALL_UNRESOLVED");
+  });
+
   it("filters blocker and unassigned owner without inventing owners", () => {
     const filtered = filterStoredIssues(issues, {
       status: "ALL_UNRESOLVED",
       blocker: "NO",
       responsible: "UNASSIGNED",
     });
-    expect(filtered.map((i) => i.id)).toEqual(["4"]);
+    expect(filtered.map((i) => i.id).sort()).toEqual(["4", "5"]);
   });
 
   it("filters by concrete responsible person", () => {

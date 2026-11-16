@@ -102,7 +102,7 @@
         </div>
 
         <div id="gate41-saved" class="saved-panel" hidden>
-          <h3>Saved OPEN issue</h3>
+          <h3>Saved issue (live persisted status)</h3>
           <pre id="gate41-saved-pre"></pre>
           <button type="button" id="gate41-reload">
             Reload saved issue (refresh check)
@@ -118,12 +118,12 @@
       </section>
 
       <section id="gate42" class="gate42" aria-labelledby="gate42-heading">
-        <h2 id="gate42-heading">GATE 4.2 / 4.3 — Issue Board + Detail (read-only)</h2>
+        <h2 id="gate42-heading">GATE 4.2 / 4.3 / 4.4b — Issue Board + Detail</h2>
         <p class="section-note">
-          Reads existing Firestore emulator issues only. Selecting a card loads
-          persisted fields and audit history. No status transitions and no writes
-          while browsing. Default view shows unresolved statuses; VERIFIED_CLOSED
-          is available via explicit status filter.
+          Reads Firestore emulator issues, then allows explicit human status
+          transitions only (GATE 4.4b). AI never verifies, completes, closes, or
+          reopens work. Default board view shows unresolved statuses;
+          VERIFIED_CLOSED is available via explicit status filter.
         </p>
         <p id="gate42-status" class="banner" data-kind="info" role="status" aria-live="polite"></p>
 
@@ -153,7 +153,7 @@
         <p id="gate42-empty" class="banner" data-kind="info" hidden></p>
 
         <div id="gate42-detail" class="detail-panel" hidden>
-          <h3>GATE 4.3 — Issue detail (read-only)</h3>
+          <h3>GATE 4.3 / 4.4b — Issue detail</h3>
           <p
             id="gate42-detail-status"
             class="banner"
@@ -163,6 +163,72 @@
           ></p>
           <h4>Persisted fields</h4>
           <pre id="gate42-detail-pre"></pre>
+
+          <div id="gate44-transition" class="transition-panel">
+            <h4>Update Work Status</h4>
+            <p class="demo-role-warning">
+              DEMO ROLES ONLY — NOT REAL AUTHORIZATION
+            </p>
+            <p class="section-note">
+              Human-initiated transitions only. Uses the locked lifecycle engine.
+              Emulator-only writes. AI cannot authorize status changes.
+            </p>
+            <p>
+              Current status:
+              <strong id="gate44-current-status">—</strong>
+            </p>
+            <label>
+              Demo actor name/label
+              <input
+                id="gate44-actor-label"
+                type="text"
+                autocomplete="off"
+                placeholder="e.g. Demo Worker A"
+              />
+            </label>
+            <label>
+              Demo role
+              <select id="gate44-actor-role">
+                <option value="Worker">Worker</option>
+                <option value="Foreman">Foreman</option>
+                <option value="Verifier">Verifier</option>
+              </select>
+            </label>
+            <label>
+              Next status
+              <select id="gate44-next-status"></select>
+            </label>
+            <label>
+              Reason
+              <input
+                id="gate44-reason"
+                type="text"
+                autocomplete="off"
+                placeholder="Required when reopening"
+              />
+            </label>
+            <label>
+              Notes
+              <textarea
+                id="gate44-notes"
+                rows="2"
+                placeholder="Required for blocker clearance and verified closeout"
+              ></textarea>
+            </label>
+            <label class="checkbox" id="gate44-confirm-row" hidden>
+              <input id="gate44-confirm" type="checkbox" />
+              I explicitly confirm this human status change
+            </label>
+            <button type="button" id="gate44-apply">Apply Transition</button>
+            <p
+              id="gate44-status"
+              class="banner"
+              data-kind="info"
+              role="status"
+              aria-live="polite"
+            ></p>
+          </div>
+
           <h4>Audit history</h4>
           <pre id="gate42-audit-pre"></pre>
         </div>

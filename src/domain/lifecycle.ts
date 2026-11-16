@@ -350,3 +350,20 @@ export function isTransitionAllowed(
   }
   return LIFECYCLE_TRANSITION_TABLE[from].includes(to);
 }
+
+/**
+ * Allowed next statuses for a demo role, derived from the single transition table.
+ * Demo roles are competition labels only — not production authorization.
+ */
+export function listAllowedTransitionsForDemoRole(
+  from: IssueLifecycleStatus,
+  role: DemoActorRole,
+): IssueLifecycleStatus[] {
+  if (!isLifecycleStatus(from) || !isDemoRole(role)) {
+    return [];
+  }
+  return LIFECYCLE_TRANSITION_TABLE[from].filter((to) => {
+    const permitted = TRANSITION_DEMO_ROLES[edgeKey(from, to)];
+    return Boolean(permitted?.includes(role));
+  });
+}

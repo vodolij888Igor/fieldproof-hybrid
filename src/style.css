@@ -193,6 +193,50 @@ button.secondary {
   font-size: 0.98rem;
 }
 
+.transition-panel {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0 0.25rem;
+  border-top: 1px dashed var(--line);
+}
+
+.transition-panel label {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.transition-panel input[type="text"],
+.transition-panel textarea,
+.transition-panel select {
+  width: 100%;
+  font: inherit;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+.transition-panel .checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.demo-role-warning {
+  margin: 0 0 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  background: #f8ecec;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+#gate44-status {
+  min-height: 1.4rem;
+}
+
 section {
   background: var(--panel);
   border: 1px solid var(--line);

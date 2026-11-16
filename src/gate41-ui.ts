@@ -3,17 +3,20 @@ import { analyzeIssueWithHybridAi } from "./gate41-analyze";
 import {
   buildConfirmedOpenIssue,
   type AiIssueProposalView,
-  type ConfirmedOpenIssue,
   type FixtureId,
 } from "./domain/issue";
 import {
   formatPersistenceError,
   getPersistenceStatus,
-  loadOpenIssueById,
+  loadStoredIssueById,
   readLastIssueId,
   saveConfirmedOpenIssue,
 } from "./issue-persistence";
-import { notifyIssuesChanged } from "./gate42-ui";
+import {
+  SAVED_ISSUE_SYNC_EVENT,
+  notifyIssuesChanged,
+} from "./gate42-ui";
+import type { StoredIssue } from "./domain/board";
 
 type Gate41Elements = {
   root: HTMLElement;
@@ -143,7 +146,26 @@ function showProposal(view: AiIssueProposalView): void {
   );
 }
 
-function renderSavedIssue(issue: ConfirmedOpenIssue): void {
+function renderSavedIssue(
+  issue: Pick<
+    StoredIssue,
+    | "id"
+    | "status"
+    | "humanConfirmed"
+    | "inferenceSource"
+    | "locationLabel"
+    | "aiSuggestedLocation"
+    | "title"
+    | "description"
+    | "category"
+    | "blocker"
+    | "suggestedNextAction"
+    | "originalNote"
+    | "syntheticFixtureId"
+    | "createdAt"
+    | "updatedAt"
+  >,
+): void {
   if (!els) {
     return;
   }
@@ -249,7 +271,7 @@ function onReject(): void {
 }
 
 async function onReloadSaved(
-  source: "manual" | "startup" = "manual",
+  source: "manual" | "startup" | "sync" = "manual",
 ): Promise<void> {
   if (!els) {
     return;
@@ -264,12 +286,16 @@ async function onReloadSaved(
   const loadingMessage =
     source === "startup"
       ? "Restoring saved issue from Firestore on page load..."
-      : "Loading issue from Firestore...";
-  setStatus(
-    source === "startup"
-      ? "Restoring last saved OPEN issue after page load…"
-      : "Loading saved issue from Firestore emulator…",
-  );
+      : source === "sync"
+        ? "Syncing saved-issue panel with persisted status…"
+        : "Loading issue from Firestore...";
+  if (source !== "sync") {
+    setStatus(
+      source === "startup"
+        ? "Restoring last saved issue after page load…"
+        : "Loading saved issue from Firestore emulator…",
+    );
+  }
   setReloadStatus(loadingMessage, "info");
   try {
     const id = readLastIssueId();
@@ -280,8 +306,8 @@ async function onReloadSaved(
       setReloadStatus(message, "error");
       return;
     }
-    // Real Firestore getDoc via loadOpenIssueById (manual and startup).
-    const issue = await loadOpenIssueById(id);
+    // Fresh emulator getDoc via loadStoredIssueById (manual, startup, post-transition sync).
+    const issue = await loadStoredIssueById(id);
     if (!issue) {
       const message = `No issue found for id=${id}. Emulator data may have been cleared.`;
       setStatus(message, "error");
@@ -292,21 +318,26 @@ async function onReloadSaved(
     const reloadedAt = new Date().toISOString();
     if (source === "startup") {
       setStatus(
-        `Restored OPEN issue ${issue.id} automatically after page load.`,
+        `Restored issue ${issue.id} (status ${issue.status}) automatically after page load.`,
         "ok",
       );
       setReloadStatus(
-        `Automatic restore at ${reloadedAt} — not a manual Reload. Issue ${issue.id} is unchanged.`,
+        `Automatic restore at ${reloadedAt} — status ${issue.status}.`,
+        "ok",
+      );
+    } else if (source === "sync") {
+      setReloadStatus(
+        `Synced saved-issue panel at ${reloadedAt} — persisted status ${issue.status}.`,
         "ok",
       );
     } else {
       manualReloadCount += 1;
       setStatus(
-        `Manual reload #${manualReloadCount} loaded OPEN issue ${issue.id}.`,
+        `Manual reload #${manualReloadCount} loaded issue ${issue.id} (status ${issue.status}).`,
         "ok",
       );
       setReloadStatus(
-        `Manual reload #${manualReloadCount} OK at ${reloadedAt} — fresh getDoc for OPEN issue ${issue.id}`,
+        `Manual reload #${manualReloadCount} OK at ${reloadedAt} — status ${issue.status}`,
         "ok",
       );
     }
@@ -359,6 +390,9 @@ export function initializeGate41Ui(): void {
   });
   els.reloadBtn.addEventListener("click", () => {
     void onReloadSaved("manual");
+  });
+  window.addEventListener(SAVED_ISSUE_SYNC_EVENT, () => {
+    void onReloadSaved("sync");
   });
 
   setBusy(false);
