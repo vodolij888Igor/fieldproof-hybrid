@@ -32,6 +32,24 @@ Edit `.env.local` with real values from Firebase Console → Project settings �
 
 Do **not** invent configuration values. Do **not** commit `.env.local`.
 
+## GATE 4.1 — local Firestore emulator (required for Confirm and Save)
+
+Persistence is **emulator-only**. This spike does not write to production Firestore.
+
+```bash
+npm run emulators:firestore
+```
+
+Uses `firebase.emulator.json` + `firestore.emulator.rules` (open, local-only).
+
+Default deployable `firestore.rules` remain **deny-all**. Do **not** run `firebase deploy`.
+
+Optional `.env.local` keys (defaults shown in `.env.example`):
+
+- `VITE_USE_FIRESTORE_EMULATOR=true`
+- `VITE_FIRESTORE_EMULATOR_HOST=127.0.0.1`
+- `VITE_FIRESTORE_EMULATOR_PORT=8080`
+
 ## Start localhost test
 
 ```bash
@@ -69,6 +87,16 @@ Keep the debug token private. Never commit it. Never display it in the UI. If le
 
 ## Test controls
 
+### GATE 4.1 — product vertical slice
+
+1. Choose synthetic JPEG or PNG fixture
+2. Enter worker note + location (blank → `unknown`)
+3. **Analyze with AI** → real Hybrid `PREFER_ON_DEVICE` structured proposal
+4. Review/edit AI fields (unverified). Worker location stays authoritative.
+5. **Confirm and Save** → one OPEN issue in emulator + audit event
+6. **Reject Proposal** → no write
+7. Reload / refresh → load saved issue by id
+
 ### GATE 1 — text hybrid
 
 | Control | Action |
@@ -100,17 +128,19 @@ Each inference test reports:
 
 Success is only claimed when the SDK returns a valid result. Sources are never hardcoded. AI JSON is always an **unverified proposal**. No automatic cloud/device inference — founder clicks only.
 
-## Build check
+## Build / unit tests
 
 ```bash
 npm run build
+npm test
 ```
 
 ## Security / IP boundaries
 
-- Synthetic construction prompt only
+- Synthetic construction prompt / fixtures only
 - No employer/client data
 - No credentials in git
 - No public repo / deployment from this spike
 - No billing changes
-- Firebase SDK only (`firebase/app`, `firebase/app-check`, `firebase/ai`) — no direct Chrome `LanguageModel` calls, Genkit, REST mocks, or AI Studio substitutes in the harness path
+- No production Firestore writes from GATE 4.1
+- Firebase SDK only (`firebase/app`, `firebase/app-check`, `firebase/ai`, `firebase/firestore`) — no direct Chrome `LanguageModel` calls, Genkit, REST mocks, or AI Studio substitutes in the harness path

@@ -14,6 +14,7 @@ import {
   type DeviceModelInitResult,
   type InferenceTestResult,
 } from "./ai-test";
+import { initializeGate41Ui } from "./gate41-ui";
 
 const resultsEl = document.querySelector<HTMLPreElement>("#results");
 const diagnosticsEl = document.querySelector<HTMLDListElement>("#diagnostics");
@@ -274,8 +275,9 @@ function bootstrap(): void {
     showConfigOk(config.firebase.projectId);
     setBusy(false);
     writeResults(
-      "Ready. GATE 1: A then B/C/D. GATE 2: E–K (synthetic image + structured JSON). No automatic inference.",
+      "Ready. GATE 4.1 capture is above. GATE 1: A then B/C/D. GATE 2: E–K. No automatic inference.",
     );
+    initializeGate41Ui();
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (configStatusEl) {

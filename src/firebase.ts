@@ -15,6 +15,10 @@ import {
 } from "firebase/ai";
 import { isLocalhost, loadSpikeConfig, type SpikeConfig } from "./config";
 import { ISSUE_JSON_SCHEMA } from "./issue-schema";
+import {
+  initializeIssuePersistence,
+  type FirestorePersistenceStatus,
+} from "./issue-persistence";
 
 export { InferenceMode, SDK_VERSION };
 
@@ -29,6 +33,7 @@ export interface FirebaseServices {
   app: FirebaseApp;
   appCheck: AppCheck;
   config: SpikeConfig;
+  persistence: FirestorePersistenceStatus;
   createModel: (
     mode: InferenceMode,
     options?: CreateModelOptions,
@@ -69,11 +74,13 @@ export function initializeFirebaseServices(): FirebaseServices {
   });
 
   const ai = getAI(app, { backend: new GoogleAIBackend() });
+  const persistence = initializeIssuePersistence(app);
 
   services = {
     app,
     appCheck,
     config,
+    persistence,
     createModel(mode: InferenceMode, options: CreateModelOptions = {}) {
       const inCloudParams: ModelParams = {
         // Override retired default gemini-2.5-flash-lite for cloud / hybrid fallback.

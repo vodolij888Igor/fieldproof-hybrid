@@ -49,6 +49,81 @@ h2 {
   font-size: 0.95rem;
 }
 
+.gate41 label {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.gate41 input[type="text"],
+.gate41 textarea,
+.gate41 select {
+  width: 100%;
+  font: inherit;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+.gate41 .checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gate41 .tag {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.banner {
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.banner[data-kind="error"] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.banner[data-kind="ok"] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.proposal-panel,
+.saved-panel {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.reload-status {
+  margin-top: 0.65rem;
+}
+
+.reload-status:empty {
+  display: none;
+}
+
+.proposal-panel .meta {
+  margin-bottom: 0.85rem;
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
 section {
   background: var(--panel);
   border: 1px solid var(--line);

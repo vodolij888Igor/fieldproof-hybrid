@@ -7,13 +7,115 @@
   </head>
   <body>
     <main>
-      <h1>Firebase AI Logic Hybrid Inference Spike</h1>
+      <h1>FieldProof Hybrid Spike</h1>
       <p class="lede">
-        Isolated technical validation harness for on-device / in-cloud hybrid
-        inference. Not a product UI.
+        GATE 4.1 vertical slice + preserved GATE 1/2 Firebase Hybrid diagnostics.
+        Not the full MVP.
       </p>
 
       <section id="config-status" aria-live="polite"></section>
+
+      <section id="gate41" class="gate41" aria-labelledby="gate41-heading">
+        <h2 id="gate41-heading">GATE 4.1 — Issue capture slice</h2>
+        <p class="section-note">
+          Synthetic fixtures only. AI proposals are unverified. Worker location is
+          authoritative. Confirm writes one OPEN issue to the local Firestore
+          emulator after human review. Reject never writes.
+        </p>
+        <p id="gate41-persistence" class="banner" data-kind="info"></p>
+
+        <div class="form-grid">
+          <label>
+            Synthetic fixture
+            <select id="gate41-fixture">
+              <option value="synthetic-jpeg-missing-coupling">
+                JPEG — missing coupling diagram
+              </option>
+              <option value="synthetic-png-missing-coupling">
+                PNG — missing coupling diagram
+              </option>
+            </select>
+          </label>
+          <label>
+            Worker note
+            <textarea
+              id="gate41-note"
+              rows="3"
+              placeholder="Describe what you observe…"
+            ></textarea>
+          </label>
+          <label>
+            Location (worker authoritative)
+            <input
+              id="gate41-location"
+              type="text"
+              placeholder='e.g. "Mechanical room A" or leave blank for unknown'
+            />
+          </label>
+          <button type="button" id="gate41-analyze" disabled>
+            Analyze with AI
+          </button>
+        </div>
+
+        <p id="gate41-status" class="banner" data-kind="info" role="status"></p>
+
+        <div id="gate41-proposal" class="proposal-panel" hidden>
+          <h3>Human review — AI proposal (unverified)</h3>
+          <dl class="meta">
+            <dt>Actual inferenceSource</dt>
+            <dd id="gate41-inference-source">—</dd>
+            <dt>Worker location (authoritative)</dt>
+            <dd>Taken from the capture form above; not overwritten by AI.</dd>
+            <dt>AI suggested location (ignored on confirm)</dt>
+            <dd id="gate41-ai-location">—</dd>
+          </dl>
+
+          <label>
+            Title <span class="tag">AI editable</span>
+            <input id="gate41-title" type="text" />
+          </label>
+          <label>
+            Description <span class="tag">AI editable</span>
+            <textarea id="gate41-description" rows="3"></textarea>
+          </label>
+          <label>
+            Category <span class="tag">AI editable</span>
+            <input id="gate41-category" type="text" />
+          </label>
+          <label class="checkbox">
+            <input id="gate41-blocker" type="checkbox" />
+            Blocker suggestion <span class="tag">AI editable</span>
+          </label>
+          <label>
+            Suggested next action <span class="tag">AI editable</span>
+            <textarea id="gate41-next-action" rows="2"></textarea>
+          </label>
+
+          <div class="button-row">
+            <button type="button" id="gate41-confirm" disabled>
+              Confirm and Save
+            </button>
+            <button type="button" id="gate41-reject" class="secondary" disabled>
+              Reject Proposal
+            </button>
+          </div>
+        </div>
+
+        <div id="gate41-saved" class="saved-panel" hidden>
+          <h3>Saved OPEN issue</h3>
+          <pre id="gate41-saved-pre"></pre>
+          <button type="button" id="gate41-reload">
+            Reload saved issue (refresh check)
+          </button>
+          <p
+            id="gate41-reload-status"
+            class="banner reload-status"
+            data-kind="info"
+            role="status"
+            aria-live="polite"
+          ></p>
+        </div>
+      </section>
 
       <section class="diagnostics" aria-labelledby="diagnostics-heading">
         <h2 id="diagnostics-heading">Diagnostics</h2>
@@ -70,7 +172,7 @@
       </section>
 
       <section class="results" aria-labelledby="results-heading">
-        <h2 id="results-heading">Results</h2>
+        <h2 id="results-heading">Diagnostic results</h2>
         <pre id="results" role="status" aria-live="polite">
 No tests run yet.
         </pre>
