@@ -47,6 +47,11 @@ export interface StoredIssue {
    * Never invent a person name when absent.
    */
   responsiblePerson: string | null;
+  /**
+   * Optional readiness condition. Missing means Not specified in detail view.
+   * Never invent a condition text when absent.
+   */
+  readinessCondition: string | null;
 }
 
 export type StatusFilter =
@@ -171,6 +176,7 @@ export function normalizeStoredIssue(
     aiSuggestedLocation: readOptionalString(raw.aiSuggestedLocation),
     clientSubmissionId: readOptionalString(raw.clientSubmissionId),
     responsiblePerson: readOptionalString(raw.responsiblePerson),
+    readinessCondition: readOptionalString(raw.readinessCondition),
   };
 }
 

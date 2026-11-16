@@ -27,6 +27,7 @@ function sample(overrides: Partial<StoredIssue> = {}): StoredIssue {
     aiSuggestedLocation: null,
     clientSubmissionId: "issue-1",
     responsiblePerson: null,
+    readinessCondition: null,
     ...overrides,
   };
 }

@@ -20,6 +20,11 @@ import {
   sortIssuesByCreatedAtDesc,
   type StoredIssue,
 } from "./domain/board";
+import {
+  normalizeAuditEvent,
+  sortAuditEventsNewestFirst,
+  type StoredAuditEvent,
+} from "./domain/detail";
 import { redactSensitive } from "./redact";
 
 const ISSUES_COLLECTION = "issues";
@@ -198,7 +203,7 @@ export async function listStoredIssues(): Promise<{
   };
 }
 
-/** GATE 4.2 — read-only get of a normalized stored issue. */
+/** GATE 4.2/4.3 — read-only get of a normalized stored issue. */
 export async function loadStoredIssueById(
   id: string,
 ): Promise<StoredIssue | null> {
@@ -208,6 +213,36 @@ export async function loadStoredIssueById(
     return null;
   }
   return normalizeStoredIssue(snap.data(), snap.id);
+}
+
+/**
+ * GATE 4.3 — read-only audit history for an issue.
+ * Uses getDocs on issues/{id}/audit only; never writes.
+ */
+export async function listIssueAuditEvents(issueId: string): Promise<{
+  events: StoredAuditEvent[];
+  skippedInvalid: number;
+}> {
+  const firestore = requireEmulatorDb();
+  const snap = await getDocs(
+    collection(firestore, ISSUES_COLLECTION, issueId, AUDIT_SUBCOLLECTION),
+  );
+  const events: StoredAuditEvent[] = [];
+  let skippedInvalid = 0;
+
+  for (const document of snap.docs) {
+    const normalized = normalizeAuditEvent(document.data(), document.id);
+    if (!normalized) {
+      skippedInvalid += 1;
+      continue;
+    }
+    events.push(normalized);
+  }
+
+  return {
+    events: sortAuditEventsNewestFirst(events),
+    skippedInvalid,
+  };
 }
 
 export function rememberLastIssueId(id: string): void {

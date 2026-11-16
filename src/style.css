@@ -188,6 +188,11 @@ button.secondary {
   border-top: 1px solid var(--line);
 }
 
+.detail-panel h4 {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 0.98rem;
+}
+
 section {
   background: var(--panel);
   border: 1px solid var(--line);

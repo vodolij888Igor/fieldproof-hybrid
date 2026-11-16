@@ -102,8 +102,14 @@ Keep the debug token private. Never commit it. Never display it in the UI. If le
 1. Board loads issues via Firestore `getDocs` (emulator only)
 2. Default filter: unresolved statuses (excludes `VERIFIED_CLOSED` unless chosen)
 3. Filters: status, blocker, responsible person (`Unassigned` when missing)
-4. Select a card for read-only detail (no lifecycle transitions / no browse writes)
-5. **Refresh board** performs a fresh read
+4. **Refresh board** performs a fresh read
+
+### GATE 4.3 — read-only Issue Detail + audit
+
+1. Select a board card
+2. Fresh `getDoc` loads persisted fields (missing optionals → Not specified / Unknown / Unassigned)
+3. `getDocs` loads `issues/{id}/audit` history
+4. No writes and no status transitions while viewing
 
 ### GATE 1 — text hybrid
 

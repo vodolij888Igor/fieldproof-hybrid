@@ -9,9 +9,16 @@ import {
   type StoredIssue,
 } from "./domain/board";
 import {
+  formatAuditEventLines,
+  formatIssueDetailLines,
+  type StoredAuditEvent,
+} from "./domain/detail";
+import {
   formatPersistenceError,
   getPersistenceStatus,
+  listIssueAuditEvents,
   listStoredIssues,
+  loadStoredIssueById,
 } from "./issue-persistence";
 
 const ISSUES_CHANGED_EVENT = "fieldproof:issues-changed";
@@ -25,7 +32,9 @@ type Gate42Elements = {
   listEl: HTMLElement;
   emptyEl: HTMLElement;
   detailEl: HTMLElement;
+  detailStatusEl: HTMLElement;
   detailPre: HTMLPreElement;
+  auditPre: HTMLPreElement;
 };
 
 let els: Gate42Elements | null = null;
@@ -33,6 +42,7 @@ let allIssues: StoredIssue[] = [];
 let filters: BoardFilters = { ...DEFAULT_BOARD_FILTERS };
 let selectedId: string | null = null;
 let busy = false;
+let detailLoadToken = 0;
 
 function $(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -89,34 +99,106 @@ function populateResponsibleFilterOptions(issues: StoredIssue[]): void {
   els.responsibleFilter.value = allowed.has(previous) ? previous : "ALL";
 }
 
-function renderDetail(issue: StoredIssue | null): void {
+function setDetailStatus(
+  message: string,
+  kind: "info" | "error" | "ok" = "info",
+): void {
   if (!els) {
     return;
   }
-  if (!issue) {
-    els.detailEl.hidden = true;
-    els.detailPre.textContent = "";
+  els.detailStatusEl.textContent = message;
+  els.detailStatusEl.dataset.kind = kind;
+}
+
+function clearDetailPanel(): void {
+  if (!els) {
     return;
   }
+  els.detailEl.hidden = true;
+  els.detailPre.textContent = "";
+  els.auditPre.textContent = "";
+  setDetailStatus("", "info");
+}
+
+function renderAuditHistory(events: StoredAuditEvent[], skippedInvalid: number): void {
+  if (!els) {
+    return;
+  }
+  if (events.length === 0) {
+    els.auditPre.textContent =
+      skippedInvalid > 0
+        ? `No valid audit events. ${skippedInvalid} invalid document(s) skipped.`
+        : "No audit history recorded for this issue.";
+    return;
+  }
+
+  const blocks = events.map((event, index) => {
+    const header = `--- Audit event ${index + 1} ---`;
+    return [header, ...formatAuditEventLines(event)].join("\n");
+  });
+  if (skippedInvalid > 0) {
+    blocks.push(`(${skippedInvalid} invalid audit document(s) skipped)`);
+  }
+  els.auditPre.textContent = blocks.join("\n\n");
+}
+
+async function loadAndRenderDetail(issueId: string): Promise<void> {
+  if (!els) {
+    return;
+  }
+  const token = ++detailLoadToken;
   els.detailEl.hidden = false;
-  els.detailPre.textContent = [
-    `id: ${issue.id}`,
-    `title: ${issue.title}`,
-    `status: ${issue.status}`,
-    `blocker: ${issue.blocker}`,
-    `locationLabel (worker authoritative): ${issue.locationLabel}`,
-    `responsiblePerson: ${displayResponsiblePerson(issue)}`,
-    `suggestedNextAction: ${issue.suggestedNextAction}`,
-    `category: ${issue.category}`,
-    `originalNote: ${issue.originalNote}`,
-    `description: ${issue.description}`,
-    `inferenceSource: ${issue.inferenceSource}`,
-    `humanConfirmed: ${issue.humanConfirmed}`,
-    `syntheticFixtureId: ${issue.syntheticFixtureId ?? "(none)"}`,
-    `aiSuggestedLocation: ${issue.aiSuggestedLocation ?? "(none)"}`,
-    `createdAt: ${issue.createdAt}`,
-    `updatedAt: ${issue.updatedAt}`,
-  ].join("\n");
+  els.detailPre.textContent = "Loading issue detail from Firestore…";
+  els.auditPre.textContent = "Loading audit history…";
+  setDetailStatus("Reading issue + audit (getDoc / getDocs) — read-only.", "info");
+
+  try {
+    const issue = await loadStoredIssueById(issueId);
+    if (token !== detailLoadToken) {
+      return;
+    }
+    if (!issue) {
+      els.detailPre.textContent =
+        "Issue document not found. It may have been cleared from the emulator.";
+      els.auditPre.textContent = "";
+      setDetailStatus("Issue missing in Firestore.", "error");
+      setBoardStatus(`Issue ${issueId} not found.`, "error");
+      return;
+    }
+
+    els.detailPre.textContent = formatIssueDetailLines(issue).join("\n");
+
+    try {
+      const { events, skippedInvalid } = await listIssueAuditEvents(issueId);
+      if (token !== detailLoadToken) {
+        return;
+      }
+      renderAuditHistory(events, skippedInvalid);
+      setDetailStatus(
+        `Detail loaded for ${issue.id} · ${events.length} audit event(s) · read-only`,
+        "ok",
+      );
+      setBoardStatus(`Selected issue ${issue.id} (read-only detail + audit).`, "ok");
+    } catch (auditErr) {
+      if (token !== detailLoadToken) {
+        return;
+      }
+      els.auditPre.textContent = formatPersistenceError(auditErr);
+      setDetailStatus(
+        "Issue fields loaded, but audit history read failed.",
+        "error",
+      );
+      setBoardStatus(`Selected issue ${issue.id}; audit read failed.`, "error");
+    }
+  } catch (err) {
+    if (token !== detailLoadToken) {
+      return;
+    }
+    els.detailPre.textContent = formatPersistenceError(err);
+    els.auditPre.textContent = "";
+    setDetailStatus("Failed to load issue detail.", "error");
+    setBoardStatus(formatPersistenceError(err), "error");
+  }
 }
 
 function renderBoardList(filtered: StoredIssue[]): void {
@@ -133,7 +215,7 @@ function renderBoardList(filtered: StoredIssue[]): void {
         : "No issues match the current filters.";
     if (selectedId) {
       selectedId = null;
-      renderDetail(null);
+      clearDetailPanel();
     }
     return;
   }
@@ -164,8 +246,7 @@ function renderBoardList(filtered: StoredIssue[]): void {
     button.addEventListener("click", () => {
       selectedId = issue.id;
       renderBoardList(filterStoredIssues(allIssues, filters));
-      renderDetail(issue);
-      setBoardStatus(`Selected issue ${issue.id} (read-only).`, "ok");
+      void loadAndRenderDetail(issue.id);
     });
     els.listEl.append(button);
   }
@@ -179,11 +260,11 @@ function applyFiltersAndRender(note?: string): void {
   if (selectedId) {
     const selected = filtered.find((issue) => issue.id === selectedId) ?? null;
     if (!selected) {
-      // Keep selection if filtered out? Clear detail when not in view.
       selectedId = null;
-      renderDetail(null);
-    } else {
-      renderDetail(selected);
+      clearDetailPanel();
+    } else if (!els?.detailEl.hidden) {
+      // Keep existing detail visible while filters change; do not re-fetch unless selected.
+      // Selection click performs the authoritative getDoc + audit read.
     }
   }
 
@@ -235,8 +316,9 @@ export async function refreshIssueBoard(
     setBoardStatus(parts.join(" · "), "ok");
   } catch (err) {
     allIssues = [];
+    selectedId = null;
     renderBoardList([]);
-    renderDetail(null);
+    clearDetailPanel();
     setBoardStatus(formatPersistenceError(err), "error");
   } finally {
     busy = false;
@@ -275,7 +357,9 @@ export function initializeGate42Ui(): void {
     listEl: $("gate42-list"),
     emptyEl: $("gate42-empty"),
     detailEl: $("gate42-detail"),
+    detailStatusEl: $("gate42-detail-status"),
     detailPre: $("gate42-detail-pre") as HTMLPreElement,
+    auditPre: $("gate42-audit-pre") as HTMLPreElement,
   };
 
   populateStatusFilter();
