@@ -4,6 +4,7 @@ import {
   connectFirestoreEmulator,
   doc,
   getDoc,
+  getDocs,
   getFirestore,
   setDoc,
   type Firestore,
@@ -14,6 +15,11 @@ import type {
   ConfirmedOpenIssue,
   IssueCreatedAuditEvent,
 } from "./domain/issue";
+import {
+  normalizeStoredIssue,
+  sortIssuesByCreatedAtDesc,
+  type StoredIssue,
+} from "./domain/board";
 import { redactSensitive } from "./redact";
 
 const ISSUES_COLLECTION = "issues";
@@ -162,6 +168,46 @@ export async function loadOpenIssueById(
     return null;
   }
   return snap.data() as ConfirmedOpenIssue;
+}
+
+/**
+ * GATE 4.2 — read-only list of issues from the Firestore emulator.
+ * Performs getDocs only; never writes.
+ */
+export async function listStoredIssues(): Promise<{
+  issues: StoredIssue[];
+  skippedInvalid: number;
+}> {
+  const firestore = requireEmulatorDb();
+  const snap = await getDocs(collection(firestore, ISSUES_COLLECTION));
+  const issues: StoredIssue[] = [];
+  let skippedInvalid = 0;
+
+  for (const document of snap.docs) {
+    const normalized = normalizeStoredIssue(document.data(), document.id);
+    if (!normalized) {
+      skippedInvalid += 1;
+      continue;
+    }
+    issues.push(normalized);
+  }
+
+  return {
+    issues: sortIssuesByCreatedAtDesc(issues),
+    skippedInvalid,
+  };
+}
+
+/** GATE 4.2 — read-only get of a normalized stored issue. */
+export async function loadStoredIssueById(
+  id: string,
+): Promise<StoredIssue | null> {
+  const firestore = requireEmulatorDb();
+  const snap = await getDoc(doc(firestore, ISSUES_COLLECTION, id));
+  if (!snap.exists()) {
+    return null;
+  }
+  return normalizeStoredIssue(snap.data(), snap.id);
 }
 
 export function rememberLastIssueId(id: string): void {

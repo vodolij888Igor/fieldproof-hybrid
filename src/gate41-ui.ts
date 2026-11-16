@@ -13,6 +13,7 @@ import {
   readLastIssueId,
   saveConfirmedOpenIssue,
 } from "./issue-persistence";
+import { notifyIssuesChanged } from "./gate42-ui";
 
 type Gate41Elements = {
   root: HTMLElement;
@@ -224,6 +225,7 @@ async function onConfirm(): Promise<void> {
       `OPEN issue saved (id=${saved.id}). Reject never writes; repeat Confirm is idempotent for this proposal.`,
       "ok",
     );
+    notifyIssuesChanged();
     // Clear proposal so accidental re-confirm of a new edit path requires re-analyze.
     // Keep saved panel. Idempotency still holds if same session id is confirmed again before clear.
     clearProposalUi();

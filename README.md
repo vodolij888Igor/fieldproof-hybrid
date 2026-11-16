@@ -97,6 +97,14 @@ Keep the debug token private. Never commit it. Never display it in the UI. If le
 6. **Reject Proposal** → no write
 7. Reload / refresh → load saved issue by id
 
+### GATE 4.2 — read-only Issue Board
+
+1. Board loads issues via Firestore `getDocs` (emulator only)
+2. Default filter: unresolved statuses (excludes `VERIFIED_CLOSED` unless chosen)
+3. Filters: status, blocker, responsible person (`Unassigned` when missing)
+4. Select a card for read-only detail (no lifecycle transitions / no browse writes)
+5. **Refresh board** performs a fresh read
+
 ### GATE 1 — text hybrid
 
 | Control | Action |

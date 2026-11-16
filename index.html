@@ -9,8 +9,8 @@
     <main>
       <h1>FieldProof Hybrid Spike</h1>
       <p class="lede">
-        GATE 4.1 vertical slice + preserved GATE 1/2 Firebase Hybrid diagnostics.
-        Not the full MVP.
+        GATE 4.1 capture + GATE 4.2 read-only Issue Board, with preserved GATE 1/2
+        Firebase Hybrid diagnostics. Not the full MVP.
       </p>
 
       <section id="config-status" aria-live="polite"></section>
@@ -114,6 +114,46 @@
             role="status"
             aria-live="polite"
           ></p>
+        </div>
+      </section>
+
+      <section id="gate42" class="gate42" aria-labelledby="gate42-heading">
+        <h2 id="gate42-heading">GATE 4.2 — Issue Board (read-only)</h2>
+        <p class="section-note">
+          Reads existing Firestore emulator issues only. No status transitions and
+          no writes while browsing. Default view shows unresolved statuses;
+          VERIFIED_CLOSED is available via explicit status filter.
+        </p>
+        <p id="gate42-status" class="banner" data-kind="info" role="status" aria-live="polite"></p>
+
+        <div class="board-toolbar">
+          <label>
+            Status
+            <select id="gate42-filter-status"></select>
+          </label>
+          <label>
+            Blocker
+            <select id="gate42-filter-blocker">
+              <option value="ALL">All</option>
+              <option value="YES">Blocker only</option>
+              <option value="NO">Non-blocker only</option>
+            </select>
+          </label>
+          <label>
+            Responsible
+            <select id="gate42-filter-responsible"></select>
+          </label>
+          <button type="button" id="gate42-refresh">
+            Refresh board
+          </button>
+        </div>
+
+        <div id="gate42-list" class="issue-list" aria-label="Issue board"></div>
+        <p id="gate42-empty" class="banner" data-kind="info" hidden></p>
+
+        <div id="gate42-detail" class="detail-panel" hidden>
+          <h3>Issue detail (read-only)</h3>
+          <pre id="gate42-detail-pre"></pre>
         </div>
       </section>
 

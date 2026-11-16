@@ -124,6 +124,70 @@ button.secondary {
   border-color: var(--line);
 }
 
+.gate42 .board-toolbar {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+@media (min-width: 720px) {
+  .gate42 .board-toolbar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+  }
+}
+
+.gate42 label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.gate42 select {
+  width: 100%;
+  font: inherit;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+.issue-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.issue-card {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 0.75rem 0.85rem;
+}
+
+.issue-card.selected {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.issue-card-title {
+  font-weight: 650;
+}
+
+.issue-card-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.detail-panel {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
 section {
   background: var(--panel);
   border: 1px solid var(--line);
