@@ -16,6 +16,7 @@ import {
 } from "./ai-test";
 import { initializeGate41Ui } from "./gate41-ui";
 import { initializeGate42Ui } from "./gate42-ui";
+import { initializeProductShell } from "./shell";
 
 const resultsEl = document.querySelector<HTMLPreElement>("#results");
 const diagnosticsEl = document.querySelector<HTMLDListElement>("#diagnostics");
@@ -276,8 +277,9 @@ function bootstrap(): void {
     showConfigOk(config.firebase.projectId);
     setBusy(false);
     writeResults(
-      "Ready. GATE 4.1/4.2 above. GATE 1: A–D. GATE 2: E–K. No automatic inference.",
+      "Ready. Product workspaces: Capture Issue and Issue Board. Hybrid SDK Diagnostics A–K available when expanded. No automatic inference.",
     );
+    initializeProductShell();
     initializeGate41Ui();
     initializeGate42Ui();
   } catch (err) {

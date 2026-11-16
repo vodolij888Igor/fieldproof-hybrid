@@ -28,9 +28,10 @@ import {
   loadStoredIssueById,
   persistLifecycleTransition,
 } from "./issue-persistence";
+import { showWorkspace } from "./shell";
 
 const ISSUES_CHANGED_EVENT = "fieldproof:issues-changed";
-/** Sync GATE 4.1 saved-issue panel after lifecycle writes (no circular import). */
+/** Sync Capture "Last saved issue" panel after lifecycle writes (no circular import). */
 export const SAVED_ISSUE_SYNC_EVENT = "fieldproof:saved-issue-sync";
 
 type Gate42Elements = {
@@ -213,6 +214,14 @@ function syncTransitionForm(issue: StoredIssue | null): void {
   els.applyBtn.disabled = transitionBusy;
 }
 
+function syncDetailPlaceholder(): void {
+  const placeholder = document.getElementById("board-detail-placeholder");
+  if (!placeholder || !els) {
+    return;
+  }
+  placeholder.hidden = !els.detailEl.hidden;
+}
+
 function clearDetailPanel(): void {
   if (!els) {
     return;
@@ -224,6 +233,7 @@ function clearDetailPanel(): void {
   syncTransitionForm(null);
   setDetailStatus("", "info");
   setTransitionStatus("", "info");
+  syncDetailPlaceholder();
 }
 
 function renderAuditHistory(
@@ -257,11 +267,14 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
   }
   const token = ++detailLoadToken;
   els.detailEl.hidden = false;
+  syncDetailPlaceholder();
   els.detailPre.textContent = "Loading issue detail from Firestore…";
   els.auditPre.textContent = "Loading audit history…";
   selectedIssue = null;
   syncTransitionForm(null);
   setDetailStatus("Reading issue + audit (getDoc / getDocs).", "info");
+  // Keep the judge on the Issue Board workspace when opening a record.
+  showWorkspace("board");
 
   try {
     const issue = await loadStoredIssueById(issueId);
@@ -359,16 +372,19 @@ function renderBoardList(filtered: StoredIssue[]): void {
     const titleEl = document.createElement("span");
     titleEl.className = "issue-card-title";
     titleEl.textContent = issue.title;
+    const statusPill = document.createElement("span");
+    statusPill.className = "issue-status-pill";
+    statusPill.textContent = issue.status;
     const metaStatus = document.createElement("span");
     metaStatus.className = "issue-card-meta";
-    metaStatus.textContent = `Status: ${issue.status} · Blocker: ${issue.blocker ? "yes" : "no"}`;
+    metaStatus.textContent = `Blocker: ${issue.blocker ? "yes" : "no"}`;
     const metaLocation = document.createElement("span");
     metaLocation.className = "issue-card-meta";
     metaLocation.textContent = `Location: ${issue.locationLabel} · Owner: ${displayResponsiblePerson(issue)}`;
     const metaNext = document.createElement("span");
     metaNext.className = "issue-card-meta";
     metaNext.textContent = `Next: ${issue.suggestedNextAction} · Created: ${issue.createdAt}`;
-    button.append(titleEl, metaStatus, metaLocation, metaNext);
+    button.append(titleEl, statusPill, metaStatus, metaLocation, metaNext);
     button.addEventListener("click", () => {
       selectedId = issue.id;
       renderBoardList(filterStoredIssues(allIssues, filters));
@@ -595,6 +611,7 @@ export function initializeGate42Ui(): void {
   els.blockerFilter.value = DEFAULT_BOARD_FILTERS.blocker;
   populateResponsibleFilterOptions([]);
   syncTransitionForm(null);
+  syncDetailPlaceholder();
 
   els.refreshBtn.addEventListener("click", () => {
     void refreshIssueBoard("manual");

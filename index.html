@@ -3,298 +3,435 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FieldProof Hybrid Inference Spike</title>
+    <title>FieldProof Hybrid</title>
   </head>
   <body>
-    <main>
-      <h1>FieldProof Hybrid Spike</h1>
-      <p class="lede">
-        GATE 4.1 capture + GATE 4.2 board + GATE 4.3 read-only detail/audit, with
-        preserved GATE 1/2 Firebase Hybrid diagnostics. Not the full MVP.
-      </p>
+    <a class="skip-link" href="#workspace-root">Skip to main content</a>
 
+    <header class="app-header" role="banner">
+      <div class="app-header-inner">
+        <div class="brand-block">
+          <p class="brand-eyebrow">Google #BuildHybridAI 2026 · Competition demo</p>
+          <h1 class="brand-title">FieldProof Hybrid</h1>
+          <p class="brand-tagline">No unfinished work gets forgotten.</p>
+        </div>
+        <p class="brand-summary">
+          Capture field issues with genuine Firebase AI Logic Hybrid inference,
+          then confirm and track work through an explicit human lifecycle.
+          AI proposes. People decide.
+        </p>
+      </div>
+    </header>
+
+    <nav class="app-nav" aria-label="Primary">
+      <div class="app-nav-inner" role="tablist" aria-label="Product workspaces">
+        <button
+          type="button"
+          class="nav-tab"
+          id="nav-capture"
+          role="tab"
+          aria-selected="true"
+          aria-controls="workspace-capture"
+          data-workspace="capture"
+        >
+          Capture Issue
+        </button>
+        <button
+          type="button"
+          class="nav-tab"
+          id="nav-board"
+          role="tab"
+          aria-selected="false"
+          aria-controls="workspace-board"
+          data-workspace="board"
+        >
+          Issue Board
+        </button>
+        <button
+          type="button"
+          class="nav-tab nav-tab-secondary"
+          id="nav-diagnostics"
+          role="tab"
+          aria-selected="false"
+          aria-controls="workspace-diagnostics"
+          data-workspace="diagnostics"
+        >
+          Hybrid SDK Diagnostics
+        </button>
+      </div>
+    </nav>
+
+    <main id="workspace-root">
       <section id="config-status" aria-live="polite"></section>
 
-      <section id="gate41" class="gate41" aria-labelledby="gate41-heading">
-        <h2 id="gate41-heading">GATE 4.1 — Issue capture slice</h2>
-        <p class="section-note">
-          Synthetic fixtures only. AI proposals are unverified. Worker location is
-          authoritative. Confirm writes one OPEN issue to the local Firestore
-          emulator after human review. Reject never writes.
-        </p>
-        <p id="gate41-persistence" class="banner" data-kind="info"></p>
-
-        <div class="form-grid">
-          <label>
-            Synthetic fixture
-            <select id="gate41-fixture">
-              <option value="synthetic-jpeg-missing-coupling">
-                JPEG — missing coupling diagram
-              </option>
-              <option value="synthetic-png-missing-coupling">
-                PNG — missing coupling diagram
-              </option>
-            </select>
-          </label>
-          <label>
-            Worker note
-            <textarea
-              id="gate41-note"
-              rows="3"
-              placeholder="Describe what you observe…"
-            ></textarea>
-          </label>
-          <label>
-            Location (worker authoritative)
-            <input
-              id="gate41-location"
-              type="text"
-              placeholder='e.g. "Mechanical room A" or leave blank for unknown'
-            />
-          </label>
-          <button type="button" id="gate41-analyze" disabled>
-            Analyze with AI
-          </button>
-        </div>
-
-        <p id="gate41-status" class="banner" data-kind="info" role="status"></p>
-
-        <div id="gate41-proposal" class="proposal-panel" hidden>
-          <h3>Human review — AI proposal (unverified)</h3>
-          <dl class="meta">
-            <dt>Actual inferenceSource</dt>
-            <dd id="gate41-inference-source">—</dd>
-            <dt>Worker location (authoritative)</dt>
-            <dd>Taken from the capture form above; not overwritten by AI.</dd>
-            <dt>AI suggested location (ignored on confirm)</dt>
-            <dd id="gate41-ai-location">—</dd>
-          </dl>
-
-          <label>
-            Title <span class="tag">AI editable</span>
-            <input id="gate41-title" type="text" />
-          </label>
-          <label>
-            Description <span class="tag">AI editable</span>
-            <textarea id="gate41-description" rows="3"></textarea>
-          </label>
-          <label>
-            Category <span class="tag">AI editable</span>
-            <input id="gate41-category" type="text" />
-          </label>
-          <label class="checkbox">
-            <input id="gate41-blocker" type="checkbox" />
-            Blocker suggestion <span class="tag">AI editable</span>
-          </label>
-          <label>
-            Suggested next action <span class="tag">AI editable</span>
-            <textarea id="gate41-next-action" rows="2"></textarea>
-          </label>
-
-          <div class="button-row">
-            <button type="button" id="gate41-confirm" disabled>
-              Confirm and Save
-            </button>
-            <button type="button" id="gate41-reject" class="secondary" disabled>
-              Reject Proposal
-            </button>
-          </div>
-        </div>
-
-        <div id="gate41-saved" class="saved-panel" hidden>
-          <h3>Saved issue (live persisted status)</h3>
-          <pre id="gate41-saved-pre"></pre>
-          <button type="button" id="gate41-reload">
-            Reload saved issue (refresh check)
-          </button>
-          <p
-            id="gate41-reload-status"
-            class="banner reload-status"
-            data-kind="info"
-            role="status"
-            aria-live="polite"
-          ></p>
-        </div>
-      </section>
-
-      <section id="gate42" class="gate42" aria-labelledby="gate42-heading">
-        <h2 id="gate42-heading">GATE 4.2 / 4.3 / 4.4b — Issue Board + Detail</h2>
-        <p class="section-note">
-          Reads Firestore emulator issues, then allows explicit human status
-          transitions only (GATE 4.4b). AI never verifies, completes, closes, or
-          reopens work. Default board view shows unresolved statuses;
-          VERIFIED_CLOSED is available via explicit status filter.
-        </p>
-        <p id="gate42-status" class="banner" data-kind="info" role="status" aria-live="polite"></p>
-
-        <div class="board-toolbar">
-          <label>
-            Status
-            <select id="gate42-filter-status"></select>
-          </label>
-          <label>
-            Blocker
-            <select id="gate42-filter-blocker">
-              <option value="ALL">All</option>
-              <option value="YES">Blocker only</option>
-              <option value="NO">Non-blocker only</option>
-            </select>
-          </label>
-          <label>
-            Responsible
-            <select id="gate42-filter-responsible"></select>
-          </label>
-          <button type="button" id="gate42-refresh">
-            Refresh board
-          </button>
-        </div>
-
-        <div id="gate42-list" class="issue-list" aria-label="Issue board"></div>
-        <p id="gate42-empty" class="banner" data-kind="info" hidden></p>
-
-        <div id="gate42-detail" class="detail-panel" hidden>
-          <h3>GATE 4.3 / 4.4b — Issue detail</h3>
-          <p
-            id="gate42-detail-status"
-            class="banner"
-            data-kind="info"
-            role="status"
-            aria-live="polite"
-          ></p>
-          <h4>Persisted fields</h4>
-          <pre id="gate42-detail-pre"></pre>
-
-          <div id="gate44-transition" class="transition-panel">
-            <h4>Update Work Status</h4>
-            <p class="demo-role-warning">
-              DEMO ROLES ONLY — NOT REAL AUTHORIZATION
-            </p>
+      <!-- CAPTURE WORKSPACE: preserve all gate41 DOM IDs -->
+      <div
+        id="workspace-capture"
+        class="workspace"
+        role="tabpanel"
+        aria-labelledby="nav-capture"
+        data-workspace-panel="capture"
+      >
+        <section id="gate41" class="gate41 product-panel" aria-labelledby="gate41-heading">
+          <header class="panel-header">
+            <h2 id="gate41-heading">Capture Issue</h2>
             <p class="section-note">
-              Human-initiated transitions only. Uses the locked lifecycle engine.
-              Emulator-only writes. AI cannot authorize status changes.
+              Choose a synthetic fixture, enter a worker note and explicit
+              location, then analyze with Firebase AI Logic Hybrid. AI proposals
+              are unverified. Confirm writes one OPEN issue after human review.
+              Reject never writes.
             </p>
-            <p>
-              Current status:
-              <strong id="gate44-current-status">—</strong>
-            </p>
+          </header>
+
+          <p id="gate41-persistence" class="banner" data-kind="info"></p>
+
+          <div class="form-grid">
             <label>
-              Demo actor name/label
-              <input
-                id="gate44-actor-label"
-                type="text"
-                autocomplete="off"
-                placeholder="e.g. Demo Worker A"
-              />
-            </label>
-            <label>
-              Demo role
-              <select id="gate44-actor-role">
-                <option value="Worker">Worker</option>
-                <option value="Foreman">Foreman</option>
-                <option value="Verifier">Verifier</option>
+              Synthetic fixture
+              <select id="gate41-fixture">
+                <option value="synthetic-jpeg-missing-coupling">
+                  JPEG — missing coupling diagram
+                </option>
+                <option value="synthetic-png-missing-coupling">
+                  PNG — missing coupling diagram
+                </option>
               </select>
             </label>
             <label>
-              Next status
-              <select id="gate44-next-status"></select>
-            </label>
-            <label>
-              Reason
-              <input
-                id="gate44-reason"
-                type="text"
-                autocomplete="off"
-                placeholder="Required when reopening"
-              />
-            </label>
-            <label>
-              Notes
+              Worker note
               <textarea
-                id="gate44-notes"
-                rows="2"
-                placeholder="Required for blocker clearance and verified closeout"
+                id="gate41-note"
+                rows="3"
+                placeholder="Describe what you observe…"
               ></textarea>
             </label>
-            <label class="checkbox" id="gate44-confirm-row" hidden>
-              <input id="gate44-confirm" type="checkbox" />
-              I explicitly confirm this human status change
+            <label>
+              Location (worker authoritative)
+              <input
+                id="gate41-location"
+                type="text"
+                placeholder='e.g. "Mechanical room A" or leave blank for unknown'
+              />
             </label>
-            <button type="button" id="gate44-apply">Apply Transition</button>
+            <button type="button" id="gate41-analyze" disabled>
+              Analyze with AI
+            </button>
+          </div>
+
+          <p id="gate41-status" class="banner" data-kind="info" role="status"></p>
+
+          <div id="gate41-proposal" class="proposal-panel" hidden>
+            <h3>Human review — AI proposal (unverified)</h3>
+            <dl class="meta">
+              <dt>Actual inferenceSource</dt>
+              <dd id="gate41-inference-source">—</dd>
+              <dt>Worker location (authoritative)</dt>
+              <dd>Taken from the capture form above; not overwritten by AI.</dd>
+              <dt>AI suggested location (ignored on confirm)</dt>
+              <dd id="gate41-ai-location">—</dd>
+            </dl>
+
+            <label>
+              Title <span class="tag">AI editable</span>
+              <input id="gate41-title" type="text" />
+            </label>
+            <label>
+              Description <span class="tag">AI editable</span>
+              <textarea id="gate41-description" rows="3"></textarea>
+            </label>
+            <label>
+              Category <span class="tag">AI editable</span>
+              <input id="gate41-category" type="text" />
+            </label>
+            <label class="checkbox">
+              <input id="gate41-blocker" type="checkbox" />
+              Blocker suggestion <span class="tag">AI editable</span>
+            </label>
+            <label>
+              Suggested next action <span class="tag">AI editable</span>
+              <textarea id="gate41-next-action" rows="2"></textarea>
+            </label>
+
+            <div class="button-row">
+              <button type="button" id="gate41-confirm" disabled>
+                Confirm and Save
+              </button>
+              <button type="button" id="gate41-reject" class="secondary" disabled>
+                Reject Proposal
+              </button>
+            </div>
+          </div>
+
+          <div id="gate41-saved" class="saved-panel" hidden>
+            <h3>Last saved issue</h3>
+            <p class="section-note">
+              Live persisted status from Firestore (emulator in this demo). Use
+              Issue Board for the full list, filters, lifecycle, and audit history.
+            </p>
+            <pre id="gate41-saved-pre"></pre>
+            <button type="button" id="gate41-reload" class="secondary">
+              Reload saved issue
+            </button>
             <p
-              id="gate44-status"
-              class="banner"
+              id="gate41-reload-status"
+              class="banner reload-status"
               data-kind="info"
               role="status"
               aria-live="polite"
             ></p>
+            <p class="inline-nav-hint">
+              After save, open
+              <button type="button" class="text-link" data-workspace-jump="board">
+                Issue Board
+              </button>
+              to track unfinished work.
+            </p>
           </div>
+        </section>
+      </div>
 
-          <h4>Audit history</h4>
-          <pre id="gate42-audit-pre"></pre>
-        </div>
-      </section>
+      <!-- BOARD + DETAIL + LIFECYCLE WORKSPACE: preserve all gate42/gate44 IDs -->
+      <div
+        id="workspace-board"
+        class="workspace"
+        role="tabpanel"
+        aria-labelledby="nav-board"
+        data-workspace-panel="board"
+        hidden
+      >
+        <section id="gate42" class="gate42 product-panel" aria-labelledby="gate42-heading">
+          <header class="panel-header">
+            <h2 id="gate42-heading">Issue Board</h2>
+            <p class="section-note">
+              Persistent issues from Firestore. Filter unfinished work, open a
+              record for detail, then apply human-controlled status transitions.
+              AI never verifies, completes, closes, or reopens work.
+            </p>
+          </header>
 
-      <section class="diagnostics" aria-labelledby="diagnostics-heading">
-        <h2 id="diagnostics-heading">Diagnostics</h2>
-        <dl id="diagnostics"></dl>
-      </section>
+          <p id="gate42-status" class="banner" data-kind="info" role="status" aria-live="polite"></p>
 
-      <section class="controls" aria-labelledby="controls-heading">
-        <h2 id="controls-heading">GATE 1 — Text hybrid</h2>
-        <div class="button-row">
-          <button type="button" id="btn-init-device" disabled>
-            A. Initialize device model
-          </button>
-          <button type="button" id="btn-only-on-device" disabled>
-            B. Test ONLY_ON_DEVICE
-          </button>
-          <button type="button" id="btn-only-in-cloud" disabled>
-            C. Test ONLY_IN_CLOUD
-          </button>
-          <button type="button" id="btn-prefer-on-device" disabled>
-            D. Test PREFER_ON_DEVICE
-          </button>
-        </div>
-      </section>
+          <div class="board-layout">
+            <div class="board-column">
+              <div class="board-toolbar">
+                <label>
+                  Status
+                  <select id="gate42-filter-status"></select>
+                </label>
+                <label>
+                  Blocker
+                  <select id="gate42-filter-blocker">
+                    <option value="ALL">All</option>
+                    <option value="YES">Blocker only</option>
+                    <option value="NO">Non-blocker only</option>
+                  </select>
+                </label>
+                <label>
+                  Responsible
+                  <select id="gate42-filter-responsible"></select>
+                </label>
+                <button type="button" id="gate42-refresh" class="secondary">
+                  Refresh board
+                </button>
+              </div>
 
-      <section class="controls" aria-labelledby="gate2-heading">
-        <h2 id="gate2-heading">GATE 2 — Image + structured JSON</h2>
-        <p class="section-note">
-          Synthetic plumbing diagram only (two pipes, missing coupling). Every
-          AI response is an unverified proposal. Click to run — nothing auto-fires.
-        </p>
-        <div class="button-row">
-          <button type="button" id="btn-jpeg-on-device" disabled>
-            E. JPEG ONLY_ON_DEVICE
-          </button>
-          <button type="button" id="btn-png-on-device" disabled>
-            F. PNG ONLY_ON_DEVICE
-          </button>
-          <button type="button" id="btn-jpeg-in-cloud" disabled>
-            G. JPEG ONLY_IN_CLOUD
-          </button>
-          <button type="button" id="btn-json-on-device" disabled>
-            H. Structured JSON ONLY_ON_DEVICE
-          </button>
-          <button type="button" id="btn-json-in-cloud" disabled>
-            I. Structured JSON ONLY_IN_CLOUD
-          </button>
-          <button type="button" id="btn-combined-on-device" disabled>
-            J. Combined JPEG + JSON ONLY_ON_DEVICE
-          </button>
-          <button type="button" id="btn-combined-in-cloud" disabled>
-            K. Combined JPEG + JSON ONLY_IN_CLOUD
-          </button>
-        </div>
-      </section>
+              <div id="gate42-list" class="issue-list" aria-label="Issue board"></div>
+              <p id="gate42-empty" class="banner" data-kind="info" hidden></p>
+            </div>
 
-      <section class="results" aria-labelledby="results-heading">
-        <h2 id="results-heading">Diagnostic results</h2>
-        <pre id="results" role="status" aria-live="polite">
+            <div class="detail-column">
+              <div id="gate42-detail" class="detail-panel" hidden>
+                <h3>Issue Detail · Lifecycle · Audit</h3>
+                <p
+                  id="gate42-detail-status"
+                  class="banner"
+                  data-kind="info"
+                  role="status"
+                  aria-live="polite"
+                ></p>
+                <h4>Persisted fields</h4>
+                <pre id="gate42-detail-pre"></pre>
+
+                <div id="gate44-transition" class="transition-panel">
+                  <h4>Update Work Status</h4>
+                  <p class="demo-role-warning">
+                    DEMO / SIMULATION — Worker, Foreman, and Verifier labels are
+                    not real authentication or authorization.
+                  </p>
+                  <p class="section-note">
+                    Human-initiated transitions only. Emulator-only writes in this
+                    demo. AI cannot authorize status changes.
+                  </p>
+                  <p>
+                    Current status:
+                    <strong id="gate44-current-status" class="status-pill">—</strong>
+                  </p>
+                  <label>
+                    Demo actor name/label
+                    <input
+                      id="gate44-actor-label"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="e.g. Demo Worker A"
+                    />
+                  </label>
+                  <label>
+                    Demo role (simulation)
+                    <select id="gate44-actor-role">
+                      <option value="Worker">Worker</option>
+                      <option value="Foreman">Foreman</option>
+                      <option value="Verifier">Verifier</option>
+                    </select>
+                  </label>
+                  <label>
+                    Next status
+                    <select id="gate44-next-status"></select>
+                  </label>
+                  <label>
+                    Reason
+                    <input
+                      id="gate44-reason"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Required when reopening"
+                    />
+                  </label>
+                  <label>
+                    Notes
+                    <textarea
+                      id="gate44-notes"
+                      rows="2"
+                      placeholder="Required for blocker clearance and verified closeout"
+                    ></textarea>
+                  </label>
+                  <label class="checkbox" id="gate44-confirm-row" hidden>
+                    <input id="gate44-confirm" type="checkbox" />
+                    I explicitly confirm this human status change
+                  </label>
+                  <button type="button" id="gate44-apply">Apply Transition</button>
+                  <p
+                    id="gate44-status"
+                    class="banner"
+                    data-kind="info"
+                    role="status"
+                    aria-live="polite"
+                  ></p>
+                </div>
+
+                <h4>Audit history</h4>
+                <pre id="gate42-audit-pre"></pre>
+              </div>
+              <p id="board-detail-placeholder" class="board-placeholder">
+                Select an issue from the board to view persisted fields, update
+                work status, and review audit history.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- DIAGNOSTICS WORKSPACE: collapsed by default via details; all A–K IDs preserved -->
+      <div
+        id="workspace-diagnostics"
+        class="workspace"
+        role="tabpanel"
+        aria-labelledby="nav-diagnostics"
+        data-workspace-panel="diagnostics"
+        hidden
+      >
+        <section class="product-panel diagnostics-shell" aria-labelledby="sdk-diagnostics-heading">
+          <header class="panel-header">
+            <h2 id="sdk-diagnostics-heading">Hybrid SDK Diagnostics</h2>
+            <p class="section-note">
+              Engineering verification for Firebase AI Logic Hybrid Inference
+              (GATE 1/2 A–K). Not part of the judge-facing product journey.
+              Expand a section to run controls. Nothing auto-fires.
+            </p>
+          </header>
+
+          <details class="diagnostics-details" open>
+            <summary>Runtime diagnostics summary</summary>
+            <section class="diagnostics nested-panel" aria-labelledby="diagnostics-heading">
+              <h3 id="diagnostics-heading">Diagnostics</h3>
+              <dl id="diagnostics"></dl>
+            </section>
+          </details>
+
+          <details class="diagnostics-details">
+            <summary>A–D · Text hybrid controls</summary>
+            <section class="controls nested-panel" aria-labelledby="controls-heading">
+              <h3 id="controls-heading">Text hybrid</h3>
+              <div class="button-row">
+                <button type="button" id="btn-init-device" disabled>
+                  A. Initialize device model
+                </button>
+                <button type="button" id="btn-only-on-device" disabled>
+                  B. Test ONLY_ON_DEVICE
+                </button>
+                <button type="button" id="btn-only-in-cloud" disabled>
+                  C. Test ONLY_IN_CLOUD
+                </button>
+                <button type="button" id="btn-prefer-on-device" disabled>
+                  D. Test PREFER_ON_DEVICE
+                </button>
+              </div>
+            </section>
+          </details>
+
+          <details class="diagnostics-details">
+            <summary>E–K · Image + structured JSON controls</summary>
+            <section class="controls nested-panel" aria-labelledby="gate2-heading">
+              <h3 id="gate2-heading">Image + structured JSON</h3>
+              <p class="section-note">
+                Synthetic plumbing diagram only (two pipes, missing coupling).
+                Every AI response is an unverified proposal.
+              </p>
+              <div class="button-row">
+                <button type="button" id="btn-jpeg-on-device" disabled>
+                  E. JPEG ONLY_ON_DEVICE
+                </button>
+                <button type="button" id="btn-png-on-device" disabled>
+                  F. PNG ONLY_ON_DEVICE
+                </button>
+                <button type="button" id="btn-jpeg-in-cloud" disabled>
+                  G. JPEG ONLY_IN_CLOUD
+                </button>
+                <button type="button" id="btn-json-on-device" disabled>
+                  H. Structured JSON ONLY_ON_DEVICE
+                </button>
+                <button type="button" id="btn-json-in-cloud" disabled>
+                  I. Structured JSON ONLY_IN_CLOUD
+                </button>
+                <button type="button" id="btn-combined-on-device" disabled>
+                  J. Combined JPEG + JSON ONLY_ON_DEVICE
+                </button>
+                <button type="button" id="btn-combined-in-cloud" disabled>
+                  K. Combined JPEG + JSON ONLY_IN_CLOUD
+                </button>
+              </div>
+            </section>
+          </details>
+
+          <details class="diagnostics-details">
+            <summary>Diagnostic results</summary>
+            <section class="results nested-panel" aria-labelledby="results-heading">
+              <h3 id="results-heading">Diagnostic results</h3>
+              <pre id="results" role="status" aria-live="polite">
 No tests run yet.
-        </pre>
-      </section>
+              </pre>
+            </section>
+          </details>
+        </section>
+      </div>
     </main>
+
+    <footer class="app-footer">
+      <p>
+        FieldProof Hybrid competition demo · Synthetic data only · Demo roles are
+        not production authorization · Emulator-backed persistence in local demo
+      </p>
+    </footer>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

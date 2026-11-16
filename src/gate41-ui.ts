@@ -244,7 +244,7 @@ async function onConfirm(): Promise<void> {
     const saved = await saveConfirmedOpenIssue(built.issue, built.audit);
     renderSavedIssue(saved);
     setStatus(
-      `OPEN issue saved (id=${saved.id}). Reject never writes; repeat Confirm is idempotent for this proposal.`,
+      `Issue saved as OPEN (id=${saved.id}). Open Issue Board to track it. Reject never writes; repeat Confirm is idempotent for this proposal.`,
       "ok",
     );
     notifyIssuesChanged();
