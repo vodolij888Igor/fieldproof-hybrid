@@ -11,6 +11,11 @@ interface ImportMetaEnv {
   readonly VITE_USE_FIRESTORE_EMULATOR?: string;
   readonly VITE_FIRESTORE_EMULATOR_HOST?: string;
   readonly VITE_FIRESTORE_EMULATOR_PORT?: string;
+  readonly VITE_AUTH_EMULATOR_HOST?: string;
+  readonly VITE_AUTH_EMULATOR_PORT?: string;
+  readonly VITE_PERSISTENCE_MODE?: string;
+  readonly VITE_JUDGE_PROJECT_ID?: string;
+  readonly VITE_E2E_TEST_PROPOSAL?: string;
 }
 
 interface ImportMeta {

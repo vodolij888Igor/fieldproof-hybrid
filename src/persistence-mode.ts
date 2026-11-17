@@ -1,11 +1,23 @@
 /**
- * GATE 4.8c — persistence mode boundary.
+ * GATE 4.8c / 5.1 — persistence mode boundary.
  *
- * legacy (default): flat issues/ on founder/dev Firestore emulator (:8080 by default).
- * visitor: Anonymous Auth + visitors/{uid}/issues under isolated judge emulators.
+ * legacy (default DEV): flat issues/ on founder/dev Firestore emulator (:8080 by default).
+ * visitor + DEV: Anonymous Auth + visitors/{uid}/issues under isolated judge emulators.
+ * visitor + PROD: real fieldproof-hybrid Auth/Firestore, visitor-scoped paths only,
+ *   no emulators, no legacy flat writes, production writes remain client-refused
+ *   while deployable firestore.rules stay deny-all.
  *
  * Never silently redirects founder :8080 into visitor/judge mode.
+ * Never uses demo- projects as production backends.
  */
+
+import {
+  PRODUCTION_PROJECT_ID,
+  assertProductionProjectId,
+  validateProductionBuildEnv,
+} from "./production-config";
+
+export { PRODUCTION_PROJECT_ID };
 
 export const JUDGE_DEMO_PROJECT_ID = "demo-fieldproof-judge-integration";
 export const FOUNDER_FIRESTORE_PORT = 8080;
@@ -13,6 +25,16 @@ export const JUDGE_FIRESTORE_PORT_DEFAULT = 8083;
 export const JUDGE_AUTH_PORT_DEFAULT = 9098;
 
 export type PersistenceMode = "legacy" | "visitor";
+
+export type PersistenceRuntimeKind =
+  | "legacy-emulator"
+  | "visitor-emulator"
+  | "production-visitor";
+
+export interface PersistenceRuntime {
+  kind: PersistenceRuntimeKind;
+  mode: PersistenceMode;
+}
 
 export interface VisitorEmulatorEndpoints {
   projectId: string;
@@ -35,6 +57,65 @@ export function resolvePersistenceMode(
     return "visitor";
   }
   return "legacy";
+}
+
+export function isViteProductionBuild(): boolean {
+  return Boolean(import.meta.env.PROD) && !import.meta.env.DEV;
+}
+
+/**
+ * Resolve which persistence backend the current build/runtime may use.
+ * Fail closed for illegal production combinations.
+ */
+export function resolvePersistenceRuntime(
+  options: {
+    productionBuild?: boolean;
+    mode?: PersistenceMode;
+    env?: Record<string, string | undefined>;
+  } = {},
+): PersistenceRuntime {
+  const productionBuild =
+    options.productionBuild ?? isViteProductionBuild();
+  const mode = options.mode ?? resolvePersistenceMode();
+  const env = options.env ?? {
+    VITE_PERSISTENCE_MODE: readOptionalEnv("VITE_PERSISTENCE_MODE"),
+    VITE_USE_FIRESTORE_EMULATOR: readOptionalEnv("VITE_USE_FIRESTORE_EMULATOR"),
+    VITE_FIRESTORE_EMULATOR_HOST: readOptionalEnv("VITE_FIRESTORE_EMULATOR_HOST"),
+    VITE_FIRESTORE_EMULATOR_PORT: readOptionalEnv("VITE_FIRESTORE_EMULATOR_PORT"),
+    VITE_AUTH_EMULATOR_HOST: readOptionalEnv("VITE_AUTH_EMULATOR_HOST"),
+    VITE_AUTH_EMULATOR_PORT: readOptionalEnv("VITE_AUTH_EMULATOR_PORT"),
+    VITE_JUDGE_PROJECT_ID: readOptionalEnv("VITE_JUDGE_PROJECT_ID"),
+    VITE_E2E_TEST_PROPOSAL: readOptionalEnv("VITE_E2E_TEST_PROPOSAL"),
+    VITE_FIREBASE_PROJECT_ID: readOptionalEnv("VITE_FIREBASE_PROJECT_ID"),
+    VITE_FIREBASE_API_KEY: readOptionalEnv("VITE_FIREBASE_API_KEY"),
+    VITE_FIREBASE_AUTH_DOMAIN: readOptionalEnv("VITE_FIREBASE_AUTH_DOMAIN"),
+    VITE_FIREBASE_STORAGE_BUCKET: readOptionalEnv("VITE_FIREBASE_STORAGE_BUCKET"),
+    VITE_FIREBASE_MESSAGING_SENDER_ID: readOptionalEnv(
+      "VITE_FIREBASE_MESSAGING_SENDER_ID",
+    ),
+    VITE_FIREBASE_APP_ID: readOptionalEnv("VITE_FIREBASE_APP_ID"),
+    VITE_RECAPTCHA_ENTERPRISE_SITE_KEY: readOptionalEnv(
+      "VITE_RECAPTCHA_ENTERPRISE_SITE_KEY",
+    ),
+  };
+
+  if (productionBuild) {
+    const validation = validateProductionBuildEnv(env);
+    if (!validation.ok) {
+      throw new Error(
+        `GATE 5.1 refused production persistence: ${validation.errors.join(" ")}`,
+      );
+    }
+    const projectId = (env.VITE_FIREBASE_PROJECT_ID || "").trim();
+    assertProductionProjectId(projectId);
+    return { kind: "production-visitor", mode: "visitor" };
+  }
+
+  if (mode === "visitor") {
+    return { kind: "visitor-emulator", mode: "visitor" };
+  }
+
+  return { kind: "legacy-emulator", mode: "legacy" };
 }
 
 export function isLocalEmulatorHost(host: string): boolean {

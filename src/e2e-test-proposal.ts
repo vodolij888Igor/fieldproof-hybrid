@@ -25,10 +25,8 @@ function readEnv(key: string): string {
  * - demo- judge project id
  */
 export function isE2ETestProposalEnabled(): boolean {
-  if (!import.meta.env.DEV) {
-    return false;
-  }
-  if (import.meta.env.PROD) {
+  // Hard deny in any production build — never ship test proposal injection.
+  if (import.meta.env.PROD || !import.meta.env.DEV) {
     return false;
   }
   if (readEnv("VITE_E2E_TEST_PROPOSAL") !== "true") {

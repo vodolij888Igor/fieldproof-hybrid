@@ -40,14 +40,17 @@ import {
 import type { IssueMetadataAuditEvent } from "./domain/issue-metadata";
 import {
   resolvePersistenceMode,
+  resolvePersistenceRuntime,
   resolveVisitorEmulatorEndpoints,
   type PersistenceMode,
 } from "./persistence-mode";
+import { assertProductionProjectId } from "./production-config";
 import {
   ensureAnonymousVisitor,
   getJudgeFirebaseApp,
   getVisitorAuthStatus,
   initializeVisitorAuth,
+  initializeVisitorAuthForProduction,
 } from "./visitor-auth";
 import { redactSensitive } from "./redact";
 
@@ -67,6 +70,8 @@ export interface FirestorePersistenceStatus {
 
 let db: Firestore | null = null;
 let emulatorConnected = false;
+/** True when production visitor Auth/Firestore is configured (writes still refused). */
+let productionVisitor = false;
 let mode: PersistenceMode = "legacy";
 let status: FirestorePersistenceStatus = {
   ready: false,
@@ -225,8 +230,47 @@ function initializeLegacyPersistence(app: FirebaseApp): FirestorePersistenceStat
   return status;
 }
 
-function initializeVisitorPersistence(): FirestorePersistenceStatus {
+function initializeProductionVisitorPersistence(
+  app: FirebaseApp,
+): FirestorePersistenceStatus {
   mode = "visitor";
+  productionVisitor = true;
+  emulatorConnected = false;
+
+  try {
+    const projectId = String(app.options.projectId || "").trim();
+    assertProductionProjectId(projectId);
+    initializeVisitorAuthForProduction(app);
+    db = getFirestore(app);
+    status = {
+      ready: false,
+      usingEmulator: false,
+      host: null,
+      port: null,
+      message:
+        "Production visitor Firestore configured (visitors/{uid}/issues). Waiting for Anonymous Auth. Writes remain refused while firestore.rules stay deny-all.",
+      mode,
+      authUid: null,
+    };
+    return status;
+  } catch (err) {
+    db = null;
+    status = {
+      ready: false,
+      usingEmulator: false,
+      host: null,
+      port: null,
+      message: err instanceof Error ? err.message : String(err),
+      mode,
+      authUid: null,
+    };
+    return status;
+  }
+}
+
+function initializeVisitorEmulatorPersistence(): FirestorePersistenceStatus {
+  mode = "visitor";
+  productionVisitor = false;
 
   if (!isLocalhost()) {
     status = {
@@ -235,7 +279,7 @@ function initializeVisitorPersistence(): FirestorePersistenceStatus {
       host: null,
       port: null,
       message:
-        "Visitor-scoped persistence is allowed only on localhost with isolated Auth+Firestore emulators.",
+        "Visitor-scoped emulator persistence is allowed only on localhost with isolated Auth+Firestore emulators.",
       mode,
       authUid: null,
     };
@@ -322,18 +366,39 @@ function initializeVisitorPersistence(): FirestorePersistenceStatus {
 }
 
 /**
- * GATE 4.1 / 4.8c persistence bootstrap.
- * Default remains legacy flat issues/ on the founder/dev emulator.
- * Visitor mode requires VITE_PERSISTENCE_MODE=visitor and isolated judge emulators.
+ * GATE 4.1 / 4.8c / 5.1 persistence bootstrap.
+ * DEV default: legacy flat issues/ on the founder/dev emulator.
+ * DEV visitor: isolated judge emulators.
+ * PROD: visitor-scoped real Auth/Firestore only (writes still refused).
  */
 export function initializeIssuePersistence(app: FirebaseApp): FirestorePersistenceStatus {
   if (db) {
     return status;
   }
 
-  mode = resolvePersistenceMode();
-  if (mode === "visitor") {
-    return initializeVisitorPersistence();
+  let runtime;
+  try {
+    runtime = resolvePersistenceRuntime();
+  } catch (err) {
+    mode = resolvePersistenceMode();
+    status = {
+      ready: false,
+      usingEmulator: false,
+      host: null,
+      port: null,
+      message: err instanceof Error ? err.message : String(err),
+      mode,
+      authUid: null,
+    };
+    return status;
+  }
+
+  mode = runtime.mode;
+  if (runtime.kind === "production-visitor") {
+    return initializeProductionVisitorPersistence(app);
+  }
+  if (runtime.kind === "visitor-emulator") {
+    return initializeVisitorEmulatorPersistence();
   }
   return initializeLegacyPersistence(app);
 }
@@ -343,6 +408,23 @@ export function initializeIssuePersistence(app: FirebaseApp): FirestorePersisten
  */
 export async function ensurePersistenceReady(): Promise<FirestorePersistenceStatus> {
   if (mode !== "visitor") {
+    return status;
+  }
+  if (productionVisitor) {
+    if (!db) {
+      throw new Error(
+        status.message ||
+          "GATE 5.1 refused persistence: production visitor Firestore is not ready.",
+      );
+    }
+    const uid = await ensureAnonymousVisitor();
+    status = {
+      ...status,
+      ready: true,
+      usingEmulator: false,
+      authUid: uid,
+      message: `Production visitor Auth ready (uid configured). Paths visitors/{uid}/issues. Firestore writes remain refused while deployable firestore.rules stay deny-all.`,
+    };
     return status;
   }
   if (!db || !emulatorConnected) {
@@ -356,7 +438,7 @@ export async function ensurePersistenceReady(): Promise<FirestorePersistenceStat
     ...status,
     ready: true,
     authUid: uid,
-    message: `Visitor mode ready: Anonymous uid=${uid}; Firestore ${status.host}:${status.port}; paths visitors/{uid}/issues. Judge rules; never production.`,
+    message: `Visitor mode ready: Anonymous uid=${uid}; Firestore ${status.host}:${status.port}; paths visitors/{uid}/issues. Judge emulator rules; not production.`,
   };
   return status;
 }
@@ -364,6 +446,15 @@ export async function ensurePersistenceReady(): Promise<FirestorePersistenceStat
 export function getPersistenceStatus(): FirestorePersistenceStatus {
   if (mode === "visitor") {
     const authStatus = getVisitorAuthStatus();
+    if (productionVisitor) {
+      return {
+        ...status,
+        ready: Boolean(db) && authStatus.ready,
+        usingEmulator: false,
+        authUid: authStatus.uid,
+        message: authStatus.ready ? status.message : authStatus.message,
+      };
+    }
     return {
       ...status,
       ready: status.usingEmulator && authStatus.ready && Boolean(db),
@@ -378,10 +469,20 @@ export function getPersistenceMode(): PersistenceMode {
   return mode;
 }
 
+export function isProductionVisitorPersistence(): boolean {
+  return productionVisitor;
+}
+
 /**
- * Fail closed: emulator-only writes. Visitor mode also requires Auth readiness.
+ * Fail closed: emulator-only writes. Production visitor Auth may be ready,
+ * but production writes stay refused while deny-all rules remain deployed.
  */
 export function assertEmulatorWritesAllowed(): void {
+  if (productionVisitor) {
+    throw new Error(
+      "GATE 5.1 refused write: Production Firestore writes are disabled while firestore.rules remain deny-all. Emulator-only writes until the founder authorizes a production write gate.",
+    );
+  }
   if (
     !db ||
     !emulatorConnected ||
@@ -414,7 +515,7 @@ async function requireReadyContext(): Promise<{
   assertEmulatorWritesAllowed();
   if (!db) {
     throw new Error(
-      "Firestore emulator is not ready. Start the configured local Auth/Firestore emulators.",
+      "Firestore is not ready. Start the configured local Auth/Firestore emulators, or complete production visitor Auth.",
     );
   }
   if (mode === "visitor") {
@@ -827,7 +928,10 @@ export function formatPersistenceError(err: unknown): string {
     return `${redacted} — Start the configured local Firestore/Auth emulators and reload.`;
   }
   if (/permission|PERMISSION_DENIED/i.test(redacted)) {
-    return `${redacted} — Rejected by Firestore Security Rules (visitor isolation / audit protocol).`;
+    return `${redacted} — Rejected by Firestore Security Rules (visitor isolation / audit protocol / deny-all).`;
+  }
+  if (/GATE 5\.1 refused write|production writes are disabled/i.test(redacted)) {
+    return `${redacted} — Production data plane is intentionally closed until the founder authorizes rules + write gate.`;
   }
   return redacted;
 }
@@ -836,6 +940,7 @@ export function formatPersistenceError(err: unknown): string {
 export function resetIssuePersistenceForTests(): void {
   db = null;
   emulatorConnected = false;
+  productionVisitor = false;
   mode = "legacy";
   status = {
     ready: false,

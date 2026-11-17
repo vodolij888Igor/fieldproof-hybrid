@@ -1,7 +1,9 @@
 /**
- * GATE 4.8c — Firebase Anonymous Auth for visitor-scoped persistence.
+ * GATE 4.8c / 5.1 — Firebase Anonymous Auth for visitor-scoped persistence.
  *
- * Emulator-only. Demo Worker/Foreman/Verifier labels are NOT Auth roles.
+ * DEV: Auth emulator + demo- judge app (never production).
+ * PROD: real fieldproof-hybrid Auth on the primary Firebase app (no emulator).
+ * Demo Worker/Foreman/Verifier labels are NOT Auth roles.
  * Never invents a UID for authorization; Auth UID is the sole path key.
  */
 
@@ -37,6 +39,8 @@ let judgeApp: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let endpoints: VisitorEmulatorEndpoints | null = null;
 let authEmulatorConnected = false;
+/** "emulator" = judge DEV path; "production" = primary app, no emulator. */
+let authBackend: "emulator" | "production" | null = null;
 let readyPromise: Promise<string> | null = null;
 let currentUid: string | null = null;
 let lastError: string | null = null;
@@ -73,11 +77,17 @@ export function getVisitorEndpoints(): VisitorEmulatorEndpoints | null {
 
 /**
  * Initialize demo-project Auth + connect Auth emulator. Sync; sign-in is async.
+ * DEV / localhost only — never call from a production build path.
  */
 export function initializeVisitorAuth(
   overrides?: Partial<VisitorEmulatorEndpoints>,
 ): VisitorEmulatorEndpoints {
-  if (auth && endpoints) {
+  if (authBackend === "production") {
+    throw new Error(
+      "GATE 5.1 refused Auth emulator init: production visitor Auth is already configured.",
+    );
+  }
+  if (auth && endpoints && authBackend === "emulator") {
     return endpoints;
   }
 
@@ -86,6 +96,7 @@ export function initializeVisitorAuth(
     ...overrides,
   };
   endpoints = resolved;
+  authBackend = "emulator";
 
   const existing = getApps().find((app) => app.name === "fieldproof-judge");
   judgeApp = existing
@@ -110,6 +121,31 @@ export function initializeVisitorAuth(
   }
 
   return resolved;
+}
+
+/**
+ * Production visitor Auth on the primary Firebase app (real project).
+ * No Auth emulator. Anonymous sign-in completes in ensureAnonymousVisitor().
+ */
+export function initializeVisitorAuthForProduction(app: FirebaseApp): void {
+  if (authBackend === "emulator") {
+    throw new Error(
+      "GATE 5.1 refused production Auth: emulator visitor Auth is already configured.",
+    );
+  }
+  if (auth && authBackend === "production") {
+    return;
+  }
+  judgeApp = app;
+  auth = getAuth(app);
+  endpoints = null;
+  authEmulatorConnected = false;
+  authBackend = "production";
+  lastError = null;
+}
+
+export function getVisitorAuthBackend(): "emulator" | "production" | null {
+  return authBackend;
 }
 
 function waitForAuthUser(instance: Auth): Promise<User | null> {
@@ -137,7 +173,12 @@ export async function ensureAnonymousVisitor(): Promise<string> {
   }
 
   readyPromise = (async () => {
-    if (!auth || !authEmulatorConnected || !endpoints) {
+    if (!auth || !authBackend) {
+      throw new Error(
+        "GATE 5.1 refused Auth: visitor Auth is not configured.",
+      );
+    }
+    if (authBackend === "emulator" && (!authEmulatorConnected || !endpoints)) {
       throw new Error(
         "GATE 4.8c refused Auth: visitor Auth emulator is not configured. Start the judge Auth+Firestore emulators.",
       );
@@ -181,6 +222,7 @@ export function bindVisitorAuthForTests(args: {
   auth = args.auth;
   endpoints = args.endpoints;
   authEmulatorConnected = true;
+  authBackend = "emulator";
   currentUid = args.uid;
   lastError = null;
   readyPromise = Promise.resolve(args.uid);
@@ -189,14 +231,17 @@ export function bindVisitorAuthForTests(args: {
 /** Test helper: clear module state between suites. */
 export async function resetVisitorAuthForTests(): Promise<void> {
   const app = judgeApp;
+  const backend = authBackend;
   judgeApp = null;
   auth = null;
   endpoints = null;
   authEmulatorConnected = false;
+  authBackend = null;
   readyPromise = null;
   currentUid = null;
   lastError = null;
-  if (app) {
+  // Only delete the isolated judge demo app — never the primary production app.
+  if (app && backend === "emulator") {
     try {
       await deleteApp(app);
     } catch {

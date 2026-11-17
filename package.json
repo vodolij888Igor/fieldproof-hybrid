@@ -7,12 +7,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:release": "node scripts/build-production-release.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:integration": "node scripts/run-emulator-integration.mjs",
     "test:rules": "node scripts/run-rules-tests.mjs",
     "test:judge-integration": "node scripts/run-judge-integration.mjs",
     "test:browser-e2e": "node scripts/run-gate48d-browser-e2e.mjs",
+    "verify:production-build": "node scripts/verify-production-build.mjs",
     "emulators:firestore": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.json",
     "emulators:firestore:test": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.test.json --project fieldproof-hybrid-test",
     "emulators:judge": "npx firebase-tools emulators:start --only auth,firestore --config firebase.emulator.judge-integration.json --project demo-fieldproof-judge-integration"
