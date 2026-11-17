@@ -11,8 +11,8 @@ import {
   type StoredIssue,
 } from "./domain/board";
 import {
-  formatAuditEventLines,
-  formatIssueDetailLines,
+  auditEventFields,
+  issueDetailFields,
   type StoredAuditEvent,
 } from "./domain/detail";
 import {
@@ -45,8 +45,8 @@ type Gate42Elements = {
   emptyEl: HTMLElement;
   detailEl: HTMLElement;
   detailStatusEl: HTMLElement;
-  detailPre: HTMLPreElement;
-  auditPre: HTMLPreElement;
+  detailFields: HTMLElement;
+  auditList: HTMLElement;
   metadataPanel: HTMLElement;
   metadataResponsibleInput: HTMLInputElement;
   metadataReadinessInput: HTMLTextAreaElement;
@@ -234,6 +234,7 @@ function syncTransitionForm(issue: StoredIssue | null): void {
 
   if (!issue) {
     els.currentStatusEl.textContent = "—";
+    delete els.currentStatusEl.dataset.status;
     els.nextStatusSelect.replaceChildren();
     els.confirmRow.hidden = true;
     els.confirmInput.checked = false;
@@ -242,6 +243,7 @@ function syncTransitionForm(issue: StoredIssue | null): void {
   }
 
   els.currentStatusEl.textContent = issue.status;
+  els.currentStatusEl.dataset.status = issue.status;
   const role = selectedDemoRole();
   const allowed = listAllowedTransitionsForDemoRole(issue.status, role);
   const previousNext = els.nextStatusSelect.value;
@@ -292,8 +294,8 @@ function clearDetailPanel(): void {
     return;
   }
   els.detailEl.hidden = true;
-  els.detailPre.textContent = "";
-  els.auditPre.textContent = "";
+  els.detailFields.replaceChildren();
+  els.auditList.replaceChildren();
   selectedIssue = null;
   syncTransitionForm(null);
   syncMetadataForm(null);
@@ -303,6 +305,36 @@ function clearDetailPanel(): void {
   syncDetailPlaceholder();
 }
 
+function renderDetailFields(
+  fields: ReturnType<typeof issueDetailFields> | null,
+  message?: string,
+): void {
+  if (!els) {
+    return;
+  }
+  els.detailFields.replaceChildren();
+  if (message) {
+    const p = document.createElement("p");
+    p.className = "section-note";
+    p.textContent = message;
+    els.detailFields.append(p);
+    return;
+  }
+  if (!fields) {
+    return;
+  }
+  const dl = document.createElement("dl");
+  dl.className = "detail-field-list";
+  for (const field of fields) {
+    const dt = document.createElement("dt");
+    dt.textContent = field.label;
+    const dd = document.createElement("dd");
+    dd.textContent = field.value;
+    dl.append(dt, dd);
+  }
+  els.detailFields.append(dl);
+}
+
 function renderAuditHistory(
   events: StoredAuditEvent[],
   skippedInvalid: number,
@@ -310,22 +342,53 @@ function renderAuditHistory(
   if (!els) {
     return;
   }
+  els.auditList.replaceChildren();
   if (events.length === 0) {
-    els.auditPre.textContent =
+    const empty = document.createElement("p");
+    empty.className = "section-note";
+    empty.textContent =
       skippedInvalid > 0
         ? `No valid audit events. ${skippedInvalid} invalid document(s) skipped.`
         : "No audit history recorded for this issue.";
+    els.auditList.append(empty);
     return;
   }
 
-  const blocks = events.map((event, index) => {
-    const header = `--- Audit event ${index + 1} ---`;
-    return [header, ...formatAuditEventLines(event)].join("\n");
-  });
-  if (skippedInvalid > 0) {
-    blocks.push(`(${skippedInvalid} invalid audit document(s) skipped)`);
+  for (const [index, event] of events.entries()) {
+    const article = document.createElement("article");
+    article.className = "audit-event-card";
+    const heading = document.createElement("h5");
+    heading.className = "audit-event-title";
+    const typeLabel =
+      event.type && event.type.trim().length > 0 ? event.type : "Unknown type";
+    const atLabel =
+      event.at && event.at.trim().length > 0 ? event.at : "Unknown time";
+    heading.textContent = `${index + 1}. ${typeLabel} · ${atLabel}`;
+    article.append(heading);
+
+    const dl = document.createElement("dl");
+    dl.className = "detail-field-list audit-field-list";
+    for (const field of auditEventFields(event)) {
+      const dt = document.createElement("dt");
+      dt.textContent = field.label;
+      const dd = document.createElement("dd");
+      dd.textContent = field.value;
+      // Surface demo actor labels without implying real authorization.
+      if (/actor|role/i.test(field.label)) {
+        dd.classList.add("demo-sim-value");
+      }
+      dl.append(dt, dd);
+    }
+    article.append(dl);
+    els.auditList.append(article);
   }
-  els.auditPre.textContent = blocks.join("\n\n");
+
+  if (skippedInvalid > 0) {
+    const note = document.createElement("p");
+    note.className = "section-note";
+    note.textContent = `${skippedInvalid} invalid audit document(s) skipped.`;
+    els.auditList.append(note);
+  }
 }
 
 async function loadAndRenderDetail(issueId: string): Promise<void> {
@@ -335,8 +398,12 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
   const token = ++detailLoadToken;
   els.detailEl.hidden = false;
   syncDetailPlaceholder();
-  els.detailPre.textContent = "Loading issue detail from Firestore…";
-  els.auditPre.textContent = "Loading audit history…";
+  renderDetailFields(null, "Loading issue detail from Firestore…");
+  els.auditList.replaceChildren();
+  const auditLoading = document.createElement("p");
+  auditLoading.className = "section-note";
+  auditLoading.textContent = "Loading audit history…";
+  els.auditList.append(auditLoading);
   selectedIssue = null;
   syncTransitionForm(null);
   syncMetadataForm(null);
@@ -351,9 +418,11 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
       return;
     }
     if (!issue) {
-      els.detailPre.textContent =
-        "Issue document not found. It may have been cleared from the emulator.";
-      els.auditPre.textContent = "";
+      renderDetailFields(
+        null,
+        "Issue document not found. It may have been cleared from the emulator.",
+      );
+      els.auditList.replaceChildren();
       selectedIssue = null;
       syncTransitionForm(null);
       syncMetadataForm(null);
@@ -363,7 +432,7 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
     }
 
     selectedIssue = issue;
-    els.detailPre.textContent = formatIssueDetailLines(issue).join("\n");
+    renderDetailFields(issueDetailFields(issue));
     syncTransitionForm(issue);
     syncMetadataForm(issue);
 
@@ -384,7 +453,11 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
       if (token !== detailLoadToken) {
         return;
       }
-      els.auditPre.textContent = formatPersistenceError(auditErr);
+      els.auditList.replaceChildren();
+      const errP = document.createElement("p");
+      errP.className = "section-note";
+      errP.textContent = formatPersistenceError(auditErr);
+      els.auditList.append(errP);
       setDetailStatus(
         "Issue fields loaded, but audit history read failed.",
         "error",
@@ -395,8 +468,8 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
     if (token !== detailLoadToken) {
       return;
     }
-    els.detailPre.textContent = formatPersistenceError(err);
-    els.auditPre.textContent = "";
+    renderDetailFields(null, formatPersistenceError(err));
+    els.auditList.replaceChildren();
     selectedIssue = null;
     syncTransitionForm(null);
     syncMetadataForm(null);
@@ -425,7 +498,7 @@ function renderBoardList(filtered: StoredIssue[]): void {
     } else {
       els.emptyEl.textContent =
         allIssues.length === 0
-          ? "No issues in Firestore yet. Confirm and Save one in GATE 4.1 first."
+          ? "No issues in Firestore yet. Confirm and Save one from Capture Issue first."
           : "No issues match the current filters.";
     }
     return;
@@ -441,22 +514,37 @@ function renderBoardList(filtered: StoredIssue[]): void {
       button.classList.add("selected");
     }
     button.setAttribute("data-issue-id", issue.id);
+    button.setAttribute(
+      "aria-label",
+      `${issue.title}, status ${issue.status}, location ${issue.locationLabel}`,
+    );
+
+    const top = document.createElement("div");
+    top.className = "issue-card-top";
     const titleEl = document.createElement("span");
     titleEl.className = "issue-card-title";
     titleEl.textContent = issue.title;
     const statusPill = document.createElement("span");
     statusPill.className = "issue-status-pill";
+    statusPill.dataset.status = issue.status;
     statusPill.textContent = issue.status;
-    const metaStatus = document.createElement("span");
-    metaStatus.className = "issue-card-meta";
-    metaStatus.textContent = `Blocker: ${issue.blocker ? "yes" : "no"}`;
+    top.append(titleEl, statusPill);
+
+    const blockerChip = document.createElement("span");
+    blockerChip.className = "blocker-chip";
+    blockerChip.dataset.blocker = issue.blocker ? "true" : "false";
+    blockerChip.textContent = issue.blocker ? "Blocker" : "Non-blocker";
+
     const metaLocation = document.createElement("span");
     metaLocation.className = "issue-card-meta";
     metaLocation.textContent = `Location: ${issue.locationLabel} · Owner: ${displayResponsiblePerson(issue)}`;
     const metaNext = document.createElement("span");
     metaNext.className = "issue-card-meta";
-    metaNext.textContent = `Next: ${issue.suggestedNextAction} · Created: ${issue.createdAt}`;
-    button.append(titleEl, statusPill, metaStatus, metaLocation, metaNext);
+    metaNext.textContent = `Next: ${issue.suggestedNextAction}`;
+    const metaCreated = document.createElement("span");
+    metaCreated.className = "issue-card-meta";
+    metaCreated.textContent = `Created: ${issue.createdAt}`;
+    button.append(top, blockerChip, metaLocation, metaNext, metaCreated);
     button.addEventListener("click", () => {
       selectedId = issue.id;
       renderBoardList(filterStoredIssues(allIssues, filters));
@@ -593,7 +681,7 @@ async function saveHumanMetadata(): Promise<void> {
   if (!persistence.ready || !persistence.usingEmulator) {
     setMetadataStatus(
       persistence.message ||
-        "GATE 4.7a refused write: Firestore emulator is required.",
+        "Write refused: Firestore emulator is required for ownership updates.",
       "error",
     );
     return;
@@ -666,7 +754,7 @@ async function applyHumanTransition(): Promise<void> {
   if (!persistence.ready || !persistence.usingEmulator) {
     setTransitionStatus(
       persistence.message ||
-        "GATE 4.4b refused write: Firestore emulator is required.",
+        "Write refused: Firestore emulator is required for lifecycle updates.",
       "error",
     );
     return;
@@ -731,8 +819,8 @@ export function initializeGate42Ui(): void {
     emptyEl: $("gate42-empty"),
     detailEl: $("gate42-detail"),
     detailStatusEl: $("gate42-detail-status"),
-    detailPre: $("gate42-detail-pre") as HTMLPreElement,
-    auditPre: $("gate42-audit-pre") as HTMLPreElement,
+    detailFields: $("gate42-detail-fields"),
+    auditList: $("gate42-audit-list"),
     metadataPanel: $("gate47-metadata"),
     metadataResponsibleInput: $("gate47-responsible") as HTMLInputElement,
     metadataReadinessInput: $("gate47-readiness") as HTMLTextAreaElement,

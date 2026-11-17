@@ -77,6 +77,7 @@ type Gate41Elements = {
   persistenceEl: HTMLElement;
   e2eTestProposalBtn: HTMLButtonElement;
   proposalHeading: HTMLElement;
+  proposalBadge: HTMLElement;
 };
 
 type ActiveImage =
@@ -220,8 +221,23 @@ function renderPersistenceBanner(): void {
     return;
   }
   const status = getPersistenceStatus();
+  els.persistenceEl.replaceChildren();
+  if (status.ready) {
+    els.persistenceEl.className = "banner banner-compact";
+    els.persistenceEl.dataset.kind = "ok";
+    const details = document.createElement("details");
+    details.className = "tech-details";
+    const summary = document.createElement("summary");
+    summary.textContent = "Development persistence connected";
+    const body = document.createElement("p");
+    body.textContent = status.message;
+    details.append(summary, body);
+    els.persistenceEl.append(details);
+    return;
+  }
+  els.persistenceEl.className = "banner";
+  els.persistenceEl.dataset.kind = "error";
   els.persistenceEl.textContent = status.message;
-  els.persistenceEl.dataset.kind = status.ready ? "ok" : "error";
 }
 
 function clearProposalUi(): void {
@@ -233,7 +249,13 @@ function clearProposalUi(): void {
   els.confirmBtn.disabled = true;
   els.rejectBtn.disabled = true;
   els.inferenceSourceEl.textContent = "—";
+  delete els.inferenceSourceEl.dataset.source;
   els.aiLocationEl.textContent = "—";
+  if (els.proposalBadge) {
+    els.proposalBadge.dataset.kind = "ai";
+    els.proposalBadge.textContent =
+      "AI PROPOSAL — unverified · human review required";
+  }
   els.titleInput.value = "";
   els.descriptionInput.value = "";
   els.categoryInput.value = "";
@@ -250,6 +272,14 @@ function showProposal(view: AiIssueProposalView): void {
   els.confirmBtn.disabled = false;
   els.rejectBtn.disabled = false;
   els.inferenceSourceEl.textContent = view.inferenceSource;
+  const sourceKey = view.inferenceSource.trim().toLowerCase();
+  if (sourceKey === "on_device" || sourceKey === "in_cloud") {
+    els.inferenceSourceEl.dataset.source = sourceKey;
+  } else if (view.inferenceSource === TEST_PROPOSAL_INFERENCE_SOURCE) {
+    els.inferenceSourceEl.dataset.source = "test";
+  } else {
+    els.inferenceSourceEl.dataset.source = "other";
+  }
   els.aiLocationEl.textContent = view.aiSuggestedLocation;
   els.titleInput.value = view.proposal.title;
   els.descriptionInput.value = view.proposal.description;
@@ -260,6 +290,10 @@ function showProposal(view: AiIssueProposalView): void {
   els.proposalHeading.textContent = isTestProposal
     ? "Human review — TEST PROPOSAL — NOT AI INFERENCE"
     : "Human review — AI proposal (unverified)";
+  els.proposalBadge.dataset.kind = isTestProposal ? "test" : "ai";
+  els.proposalBadge.textContent = isTestProposal
+    ? "TEST PROPOSAL — NOT AI INFERENCE · human review required"
+    : "AI PROPOSAL — unverified · human review required";
   setStatus(
     isTestProposal
       ? "TEST PROPOSAL ready (not AI inference). Human Confirm still required. Worker location remains authoritative."
@@ -783,6 +817,7 @@ export function initializeGate41Ui(): void {
     persistenceEl: $("gate41-persistence"),
     e2eTestProposalBtn: $("gate41-e2e-test-proposal") as HTMLButtonElement,
     proposalHeading: $("gate41-proposal-heading"),
+    proposalBadge: $("gate41-proposal-badge"),
   };
 
   getFirebaseServices();

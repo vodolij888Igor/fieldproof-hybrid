@@ -118,44 +118,105 @@ export function sortAuditEventsNewestFirst(
   });
 }
 
-/** Format issue fields for the read-only detail panel. */
-export function formatIssueDetailLines(issue: StoredIssue): string[] {
+export type DetailField = { label: string; value: string };
+
+/** Structured issue fields for the read-only detail panel (preserve every value). */
+export function issueDetailFields(issue: StoredIssue): DetailField[] {
   return [
-    `Issue ID: ${issue.id}`,
-    `Title: ${issue.title}`,
-    `Description: ${issue.description}`,
-    `Original worker note: ${issue.originalNote}`,
-    `Authoritative worker location: ${displayOptionalText(issue.locationLabel, "Unknown")}`,
-    `Status: ${issue.status}`,
-    `Blocker: ${displayBooleanFlag(issue.blocker)}`,
-    `Responsible person: ${displayResponsiblePerson(issue)}`,
-    `Suggested next action: ${issue.suggestedNextAction}`,
-    `Readiness condition: ${displayOptionalText(issue.readinessCondition)}`,
-    `inferenceSource (recorded): ${displayOptionalText(issue.inferenceSource, "Unknown")}`,
-    `Human confirmed: ${displayBooleanFlag(issue.humanConfirmed)}`,
-    `Category: ${displayOptionalText(issue.category)}`,
-    `Image provenance: ${displayOptionalText(issue.imageProvenance)}`,
-    `Synthetic fixture: ${displayOptionalText(issue.syntheticFixtureId)}`,
-    `User image file (metadata only): ${displayOptionalText(issue.userImageFileName)}`,
-    `User image MIME (metadata only): ${displayOptionalText(issue.userImageMimeType)}`,
-    `AI suggested location (not authoritative): ${displayOptionalText(issue.aiSuggestedLocation)}`,
-    `Created at: ${displayOptionalText(issue.createdAt, "Unknown")}`,
-    `Updated at: ${displayOptionalText(issue.updatedAt, "Unknown")}`,
+    { label: "Issue ID", value: issue.id },
+    { label: "Title", value: issue.title },
+    { label: "Description", value: issue.description },
+    { label: "Original worker note", value: issue.originalNote },
+    {
+      label: "Authoritative worker location",
+      value: displayOptionalText(issue.locationLabel, "Unknown"),
+    },
+    { label: "Status", value: issue.status },
+    { label: "Blocker", value: displayBooleanFlag(issue.blocker) },
+    { label: "Responsible person", value: displayResponsiblePerson(issue) },
+    { label: "Suggested next action", value: issue.suggestedNextAction },
+    {
+      label: "Readiness condition",
+      value: displayOptionalText(issue.readinessCondition),
+    },
+    {
+      label: "inferenceSource (recorded)",
+      value: displayOptionalText(issue.inferenceSource, "Unknown"),
+    },
+    {
+      label: "Human confirmed",
+      value: displayBooleanFlag(issue.humanConfirmed),
+    },
+    { label: "Category", value: displayOptionalText(issue.category) },
+    {
+      label: "Image provenance",
+      value: displayOptionalText(issue.imageProvenance),
+    },
+    {
+      label: "Synthetic fixture",
+      value: displayOptionalText(issue.syntheticFixtureId),
+    },
+    {
+      label: "User image file (metadata only)",
+      value: displayOptionalText(issue.userImageFileName),
+    },
+    {
+      label: "User image MIME (metadata only)",
+      value: displayOptionalText(issue.userImageMimeType),
+    },
+    {
+      label: "AI suggested location (not authoritative)",
+      value: displayOptionalText(issue.aiSuggestedLocation),
+    },
+    {
+      label: "Created at",
+      value: displayOptionalText(issue.createdAt, "Unknown"),
+    },
+    {
+      label: "Updated at",
+      value: displayOptionalText(issue.updatedAt, "Unknown"),
+    },
   ];
 }
 
-export function formatAuditEventLines(event: StoredAuditEvent): string[] {
-  const lines = [
-    `eventId: ${event.id}`,
-    `type: ${displayOptionalText(event.type, "Unknown")}`,
-    `at: ${displayOptionalText(event.at, "Unknown")}`,
-    `inferenceSource: ${displayOptionalText(event.inferenceSource, "Unknown")}`,
-    `humanConfirmed: ${displayBooleanFlag(event.humanConfirmed)}`,
-    `clientSubmissionId: ${displayOptionalText(event.clientSubmissionId)}`,
+/** Format issue fields for the read-only detail panel. */
+export function formatIssueDetailLines(issue: StoredIssue): string[] {
+  return issueDetailFields(issue).map((field) => `${field.label}: ${field.value}`);
+}
+
+/** Structured audit fields — timestamps, actor labels, and extras preserved. */
+export function auditEventFields(event: StoredAuditEvent): DetailField[] {
+  const fields: DetailField[] = [
+    { label: "Event ID", value: event.id },
+    { label: "Type", value: displayOptionalText(event.type, "Unknown") },
+    { label: "At", value: displayOptionalText(event.at, "Unknown") },
+    {
+      label: "inferenceSource",
+      value: displayOptionalText(event.inferenceSource, "Unknown"),
+    },
+    {
+      label: "Human confirmed",
+      value: displayBooleanFlag(event.humanConfirmed),
+    },
+    {
+      label: "clientSubmissionId",
+      value: displayOptionalText(event.clientSubmissionId),
+    },
   ];
   const extraKeys = Object.keys(event.extraFields).sort();
   for (const key of extraKeys) {
-    lines.push(`${key}: ${event.extraFields[key]}`);
+    fields.push({ label: key, value: event.extraFields[key] });
   }
-  return lines;
+  return fields;
+}
+
+export function formatAuditEventLines(event: StoredAuditEvent): string[] {
+  return auditEventFields(event).map((field) => {
+    // Keep legacy line keys used by unit tests / text dumps.
+    if (field.label === "Event ID") return `eventId: ${field.value}`;
+    if (field.label === "Type") return `type: ${field.value}`;
+    if (field.label === "At") return `at: ${field.value}`;
+    if (field.label === "Human confirmed") return `humanConfirmed: ${field.value}`;
+    return `${field.label}: ${field.value}`;
+  });
 }

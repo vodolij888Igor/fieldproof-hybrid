@@ -236,7 +236,7 @@ function showConfigError(missing: string[]): void {
   if (!configStatusEl) {
     return;
   }
-  configStatusEl.classList.add("error");
+  configStatusEl.className = "error";
   configStatusEl.innerHTML = `
     <p><strong>Firebase configuration missing</strong></p>
     <p>Copy <code>.env.example</code> to <code>.env.local</code> and set founder-provided values.</p>
@@ -249,14 +249,23 @@ function showConfigOk(projectId: string): void {
   if (!configStatusEl) {
     return;
   }
-  configStatusEl.classList.add("ok");
+  configStatusEl.className = "ok config-status-compact";
   const debugNote = isLocalhost()
     ? "App Check debug provider enabled for localhost. Register the console debug token in Firebase Console before cloud tests."
     : "Production App Check path (reCAPTCHA Enterprise). Debug token is not enabled.";
-  configStatusEl.innerHTML = `
-    <p><strong>Firebase configured</strong> for project <code>${projectId}</code>.</p>
-    <p>${debugNote}</p>
-  `;
+  configStatusEl.replaceChildren();
+  const details = document.createElement("details");
+  details.className = "tech-details";
+  const summary = document.createElement("summary");
+  summary.textContent = `Firebase ready · ${projectId}`;
+  const note = document.createElement("p");
+  note.textContent = debugNote;
+  const hint = document.createElement("p");
+  hint.className = "section-note";
+  hint.textContent =
+    "Routine App Check and project details. Expand only when needed. Errors and security warnings stay visible above the fold.";
+  details.append(summary, note, hint);
+  configStatusEl.append(details);
 }
 
 function bootstrap(): void {
@@ -301,7 +310,7 @@ function bootstrap(): void {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (configStatusEl) {
-        configStatusEl.classList.add("error");
+        configStatusEl.className = "error";
         configStatusEl.innerHTML = `<p><strong>Initialization failed</strong></p><p>${message}</p>`;
       }
       writeResults(`Initialization failed: ${message}`);

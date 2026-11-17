@@ -11,14 +11,14 @@
     <header class="app-header" role="banner">
       <div class="app-header-inner">
         <div class="brand-block">
-          <p class="brand-eyebrow">Google #BuildHybridAI 2026 · Competition demo</p>
+          <p class="brand-eyebrow">AI-Powered Field Work &amp; Exception Control</p>
           <h1 class="brand-title">FieldProof Hybrid</h1>
           <p class="brand-tagline">No unfinished work gets forgotten.</p>
         </div>
         <p class="brand-summary">
-          Capture field issues with genuine Firebase AI Logic Hybrid inference,
-          then confirm and track work through an explicit human lifecycle.
-          AI proposes. People decide.
+          Capture site exceptions with genuine Firebase AI Logic Hybrid,
+          then confirm and track unfinished work through an explicit human
+          lifecycle. AI proposes. People decide.
         </p>
       </div>
     </header>
@@ -74,24 +74,22 @@
       >
         <section id="gate41" class="gate41 product-panel" aria-labelledby="gate41-heading">
           <header class="panel-header">
+            <p class="panel-kicker">Primary workflow · Step 1</p>
             <h2 id="gate41-heading">Capture Issue</h2>
-            <p class="section-note">
-              Describe any relevant field issue in your own words, then analyze
-              with Firebase AI Logic Hybrid. Works across trades — electrical,
-              HVAC, drywall, painting, roofing, plumbing, or general
-              construction. AI proposals are unverified. Confirm writes one OPEN
-              issue after human review. Reject never writes.
+            <p class="section-note panel-lead">
+              Attach a JPEG/PNG, describe what you observe, then Analyze.
+              AI returns an unverified proposal — nothing is saved until you Confirm.
             </p>
           </header>
 
           <p id="gate41-persistence" class="banner" data-kind="info"></p>
 
-          <div class="form-grid capture-grid">
+          <div class="capture-evidence-card form-grid capture-grid">
             <label>
               Worker note
               <textarea
                 id="gate41-note"
-                rows="3"
+                rows="2"
                 placeholder="Describe what you observe on site — any trade or general construction exception…"
               ></textarea>
             </label>
@@ -128,14 +126,23 @@
               No active image. Select a JPEG/PNG above, or optionally load a demo
               example below.
             </p>
-            <p class="section-note hybrid-privacy-note" id="gate41-hybrid-privacy">
-              Hybrid AI may process your image on-device or in the cloud, depending
-              on availability. Uploaded images are used for this analysis request
-              only and are not stored as persisted photo evidence.
-            </p>
-            <button type="button" id="gate41-analyze" disabled>
-              Analyze with AI
-            </button>
+            <div class="capture-analyze-row">
+              <button type="button" id="gate41-analyze" disabled>
+                Analyze with AI
+              </button>
+              <p class="section-note capture-analyze-hint">
+                Primary action — AI returns an unverified proposal. Nothing is saved
+                until you explicitly confirm.
+              </p>
+            </div>
+            <details class="tech-details hybrid-privacy-note" id="gate41-hybrid-privacy">
+              <summary>Hybrid AI privacy note</summary>
+              <p class="section-note">
+                Hybrid AI may process your image on-device or in the cloud, depending
+                on availability. Uploaded images are used for this analysis request
+                only and are not stored as persisted photo evidence.
+              </p>
+            </details>
           </div>
 
           <details id="gate41-demo" class="demo-examples">
@@ -197,10 +204,15 @@
           </button>
 
           <div id="gate41-proposal" class="proposal-panel" hidden>
+            <p id="gate41-proposal-badge" class="proposal-badge" data-kind="ai">
+              AI PROPOSAL — unverified · human review required
+            </p>
             <h3 id="gate41-proposal-heading">Human review — AI proposal (unverified)</h3>
             <dl class="meta">
-              <dt>Actual inferenceSource</dt>
-              <dd id="gate41-inference-source">—</dd>
+              <dt>Inference source</dt>
+              <dd>
+                <span id="gate41-inference-source" class="inference-chip">—</span>
+              </dd>
               <dt>Worker location (authoritative)</dt>
               <dd>Taken from the capture form above; not overwritten by AI.</dd>
               <dt>AI suggested location (ignored on confirm)</dt>
@@ -232,7 +244,7 @@
               <button type="button" id="gate41-confirm" disabled>
                 Confirm and Save
               </button>
-              <button type="button" id="gate41-reject" class="secondary" disabled>
+              <button type="button" id="gate41-reject" class="danger-outline" disabled>
                 Reject Proposal
               </button>
             </div>
@@ -277,10 +289,11 @@
       >
         <section id="gate42" class="gate42 product-panel" aria-labelledby="gate42-heading">
           <header class="panel-header">
+            <p class="panel-kicker">Primary workflow · Step 2</p>
             <h2 id="gate42-heading">Issue Board</h2>
             <p class="section-note">
-              Persistent issues from Firestore. Filter unfinished work, open a
-              record for detail, then apply human-controlled status transitions.
+              Track unfinished work, filter by status or owner, then open a
+              record to update ownership, readiness, and human-controlled status.
               AI never verifies, completes, closes, or reopens work.
             </p>
           </header>
@@ -317,7 +330,8 @@
 
             <div class="detail-column">
               <div id="gate42-detail" class="detail-panel" hidden>
-                <h3>Issue Detail · Lifecycle · Audit</h3>
+                <p class="panel-kicker">Primary workflow · Step 3</p>
+                <h3>Issue Detail</h3>
                 <p
                   id="gate42-detail-status"
                   class="banner"
@@ -325,11 +339,17 @@
                   role="status"
                   aria-live="polite"
                 ></p>
-                <h4>Persisted fields</h4>
-                <pre id="gate42-detail-pre"></pre>
+                <div class="detail-section">
+                  <h4 class="detail-section-title">Issue identity &amp; evidence</h4>
+                  <div
+                    id="gate42-detail-fields"
+                    class="detail-fields"
+                    aria-live="polite"
+                  ></div>
+                </div>
 
-                <div id="gate47-metadata" class="transition-panel">
-                  <h4>Responsible Person &amp; Readiness</h4>
+                <div id="gate47-metadata" class="transition-panel detail-section">
+                  <h4 class="detail-section-title">Responsible Person &amp; Readiness</h4>
                   <p class="demo-role-warning">
                     DEMO / SIMULATION — ownership and readiness edits are
                     human-entered labels only. Demo roles are not real
@@ -387,8 +407,8 @@
                   ></p>
                 </div>
 
-                <div id="gate44-transition" class="transition-panel">
-                  <h4>Update Work Status</h4>
+                <div id="gate44-transition" class="transition-panel detail-section">
+                  <h4 class="detail-section-title">Human lifecycle actions</h4>
                   <p class="demo-role-warning">
                     DEMO / SIMULATION — Worker, Foreman, and Verifier labels are
                     not real authentication or authorization.
@@ -453,8 +473,14 @@
                   ></p>
                 </div>
 
-                <h4>Audit history</h4>
-                <pre id="gate42-audit-pre"></pre>
+                <div class="detail-section">
+                  <h4 class="detail-section-title">Audit timeline</h4>
+                  <div
+                    id="gate42-audit-list"
+                    class="audit-timeline-list"
+                    aria-live="polite"
+                  ></div>
+                </div>
               </div>
               <p id="board-detail-placeholder" class="board-placeholder">
                 Select an issue from the board to view persisted fields, edit
