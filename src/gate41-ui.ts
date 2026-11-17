@@ -35,6 +35,11 @@ import {
   notifyIssuesChanged,
 } from "./gate42-ui";
 import type { StoredIssue } from "./domain/board";
+import {
+  TEST_PROPOSAL_INFERENCE_SOURCE,
+  isE2ETestProposalEnabled,
+  redactUidFingerprint,
+} from "./e2e-test-proposal";
 
 type Gate41Elements = {
   root: HTMLElement;
@@ -70,6 +75,8 @@ type Gate41Elements = {
   reloadBtn: HTMLButtonElement;
   reloadStatusEl: HTMLElement;
   persistenceEl: HTMLElement;
+  e2eTestProposalBtn: HTMLButtonElement;
+  proposalHeading: HTMLElement;
 };
 
 type ActiveImage =
@@ -249,10 +256,109 @@ function showProposal(view: AiIssueProposalView): void {
   els.categoryInput.value = view.proposal.category;
   els.blockerInput.checked = view.proposal.blocker;
   els.nextActionInput.value = view.proposal.suggestedNextAction;
+  const isTestProposal = view.inferenceSource === TEST_PROPOSAL_INFERENCE_SOURCE;
+  els.proposalHeading.textContent = isTestProposal
+    ? "Human review — TEST PROPOSAL — NOT AI INFERENCE"
+    : "Human review — AI proposal (unverified)";
   setStatus(
-    `AI proposal ready (${view.elapsedMs} ms). All AI fields are unverified. Worker location remains authoritative.`,
+    isTestProposal
+      ? "TEST PROPOSAL ready (not AI inference). Human Confirm still required. Worker location remains authoritative."
+      : `AI proposal ready (${view.elapsedMs} ms). All AI fields are unverified. Worker location remains authoritative.`,
     "ok",
   );
+}
+
+/**
+ * DEV/E2E only: inject a synthetic proposal at the human-review boundary.
+ * Does not call Hybrid SDK and does not auto-save.
+ */
+function injectE2ETestProposal(): { ok: true } | { ok: false; error: string } {
+  if (!isE2ETestProposalEnabled()) {
+    return {
+      ok: false,
+      error: "E2E test proposal injection is disabled outside visitor DEV E2E mode.",
+    };
+  }
+  if (!els) {
+    return { ok: false, error: "Capture UI is not initialized." };
+  }
+  if (activeImage.kind === "none") {
+    return {
+      ok: false,
+      error: "Load a synthetic demo fixture before injecting the test proposal.",
+    };
+  }
+  const workerImage: CaptureImageRef =
+    activeImage.kind === "synthetic_fixture"
+      ? { kind: "synthetic_fixture", fixtureId: activeImage.fixtureId }
+      : {
+          kind: "user_upload",
+          mimeType: activeImage.image.mimeType,
+          fileName: activeImage.image.fileName,
+          byteLength: activeImage.image.byteLength,
+        };
+  const note = els.noteInput.value.trim() || "E2E synthetic worker note";
+  const location = els.locationInput.value.trim() || "Bay E2E-1";
+  els.noteInput.value = note;
+  els.locationInput.value = location;
+
+  const view: AiIssueProposalView = {
+    proposalSessionId: `e2e-${crypto.randomUUID()}`,
+    inferenceSource: TEST_PROPOSAL_INFERENCE_SOURCE,
+    proposal: {
+      title: "E2E synthetic confirmed issue",
+      description: "TEST PROPOSAL — NOT AI INFERENCE. Synthetic review fixture only.",
+      category: "general",
+      location: "AI suggestion ignored on confirm",
+      blocker: false,
+      suggestedNextAction: "Assign owner and track lifecycle",
+      requiresHumanReview: true,
+    },
+    aiSuggestedLocation: "AI suggestion ignored on confirm",
+    rawResponseText: "TEST PROPOSAL — NOT AI INFERENCE",
+    elapsedMs: 0,
+    worker: {
+      workerNote: note,
+      locationLabel: location,
+      image: workerImage,
+    },
+  };
+  showProposal(view);
+  return { ok: true };
+}
+
+function installE2EHooks(): void {
+  if (!isE2ETestProposalEnabled() || !els) {
+    return;
+  }
+  els.e2eTestProposalBtn.hidden = false;
+  els.e2eTestProposalBtn.addEventListener("click", () => {
+    const result = injectE2ETestProposal();
+    if (!result.ok) {
+      setStatus(result.error, "error");
+    }
+  });
+
+  const api = {
+    injectTestProposal: injectE2ETestProposal,
+    getFingerprint() {
+      const status = getPersistenceStatus();
+      return {
+        mode: status.mode,
+        ready: status.ready,
+        usingEmulator: status.usingEmulator,
+        host: status.host,
+        port: status.port,
+        authUidFingerprint: status.authUid
+          ? redactUidFingerprint(status.authUid)
+          : null,
+        lastIssueId: readLastIssueId(),
+        testProposalEnabled: true,
+        inferenceSourceMarker: TEST_PROPOSAL_INFERENCE_SOURCE,
+      };
+    },
+  };
+  (window as unknown as { __FP_E2E__?: typeof api }).__FP_E2E__ = api;
 }
 
 function renderSavedIssue(
@@ -675,10 +781,13 @@ export function initializeGate41Ui(): void {
     reloadBtn: $("gate41-reload") as HTMLButtonElement,
     reloadStatusEl: $("gate41-reload-status"),
     persistenceEl: $("gate41-persistence"),
+    e2eTestProposalBtn: $("gate41-e2e-test-proposal") as HTMLButtonElement,
+    proposalHeading: $("gate41-proposal-heading"),
   };
 
   getFirebaseServices();
   renderPersistenceBanner();
+  installE2EHooks();
 
   if (els.scenarioSelect.options.length !== SCENARIO_DEFINITIONS.length) {
     els.scenarioSelect.innerHTML = "";
