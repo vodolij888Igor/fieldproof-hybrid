@@ -9,7 +9,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "emulators:firestore": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.json"
+    "test:integration": "node scripts/run-emulator-integration.mjs",
+    "emulators:firestore": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.json",
+    "emulators:firestore:test": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.test.json --project fieldproof-hybrid-test"
   },
   "dependencies": {
     "firebase": "^12.5.0"

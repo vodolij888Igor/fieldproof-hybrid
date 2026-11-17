@@ -22,3 +22,9 @@ Thumbs.db
 
 # TypeScript incremental
 *.tsbuildinfo
+
+# GATE 4.7b isolated emulator snapshots / export data (never commit)
+.emulator-data-test/
+.emulator-test-snapshots/
+.firebase-test-export/
+firebase-export-*/

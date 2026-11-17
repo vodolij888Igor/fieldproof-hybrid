@@ -142,12 +142,58 @@ Each inference test reports:
 
 Success is only claimed when the SDK returns a valid result. Sources are never hardcoded. AI JSON is always an **unverified proposal**. No automatic cloud/device inference — founder clicks only.
 
+## GATE 4.7b — isolated multi-issue emulator integration
+
+Multi-issue reliability tests use a **dedicated** Firestore emulator on
+`127.0.0.1:8081` with project id `fieldproof-hybrid-test`
+(`firebase.emulator.test.json`). They never write to the founder/dev emulator
+on port `8080`.
+
+```bash
+# Full suite: start isolated emulator → integration tests → export →
+# restart with --import → restore verification → stop
+npm run test:integration
+```
+
+Manual isolated emulator (optional):
+
+```bash
+npm run emulators:firestore:test
+# in another shell, with the test emulator already running:
+npx vitest run --config vitest.integration.config.ts
+```
+
+Export / import:
+
+```bash
+# Official Firebase CLI (while isolated test emulator is running):
+npx firebase-tools emulators:export ./.emulator-test-snapshots/gate47b-official-cli --force --only firestore --project fieldproof-hybrid-test
+
+# Clean restart from an official export (does not touch the :8080 founder session):
+npx firebase-tools emulators:start --only firestore --config firebase.emulator.test.json --project fieldproof-hybrid-test --import ./.emulator-test-snapshots/gate47b-official-cli
+```
+
+On some Windows hosts, `emulators:export` can fail with `EPERM` during the
+final rename. `npm run test:integration` still proves restore using a durable
+JSON snapshot under `.emulator-test-snapshots/gate47b-latest/`
+(`scripts/snapshot-test-emulator.mjs` + `scripts/restore-snapshot-to-emulator.mjs`),
+always against port `8081` only.
+
+Snapshots under `.emulator-test-snapshots/` are gitignored. Do **not** import
+test data over the founder/dev emulator database.
+
+Seeded documents use `inferenceSource: synthetic_test_seed` and are **not**
+AI inference evidence.
+
 ## Build / unit tests
 
 ```bash
 npm run build
 npm test
 ```
+
+Live emulator integration tests are **not** part of `npm test`; use
+`npm run test:integration`.
 
 ## Security / IP boundaries
 
