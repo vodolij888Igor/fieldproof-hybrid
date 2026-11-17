@@ -176,6 +176,18 @@ describe("filterStoredIssues", () => {
     expect(message).toContain("ALL_UNRESOLVED");
   });
 
+  it("explains when an assigned issue is hidden by the Unassigned responsible filter", () => {
+    const assigned = issues[1]; // Sam
+    const message = formatIssueHiddenByFilterMessage(assigned, {
+      ...DEFAULT_BOARD_FILTERS,
+      responsible: "UNASSIGNED",
+    });
+    expect(message).toContain(assigned.id);
+    expect(message).toContain("Responsible filter");
+    expect(message).toContain("UNASSIGNED");
+    expect(message).toContain("Sam");
+  });
+
   it("filters blocker and unassigned owner without inventing owners", () => {
     const filtered = filterStoredIssues(issues, {
       status: "ALL_UNRESOLVED",

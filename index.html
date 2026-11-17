@@ -319,6 +319,65 @@
                 <h4>Persisted fields</h4>
                 <pre id="gate42-detail-pre"></pre>
 
+                <div id="gate47-metadata" class="transition-panel">
+                  <h4>Responsible Person &amp; Readiness</h4>
+                  <p class="demo-role-warning">
+                    DEMO / SIMULATION — ownership and readiness edits are
+                    human-entered labels only. Demo roles are not real
+                    authentication or authorization.
+                  </p>
+                  <p class="section-note">
+                    Explicit Save required. Empty responsible person means
+                    Unassigned. Empty readiness means Not specified. Saving
+                    readiness text does not change status to READY_TO_RESUME.
+                    Verified-closed issues stay read-only until reopened.
+                  </p>
+                  <label>
+                    Responsible person
+                    <input
+                      id="gate47-responsible"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Leave blank for Unassigned"
+                    />
+                  </label>
+                  <label>
+                    Readiness condition
+                    <textarea
+                      id="gate47-readiness"
+                      rows="2"
+                      placeholder="Leave blank for Not specified"
+                    ></textarea>
+                  </label>
+                  <label>
+                    Demo actor name/label
+                    <input
+                      id="gate47-actor-label"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="e.g. Demo Foreman A"
+                    />
+                  </label>
+                  <label>
+                    Demo role (simulation)
+                    <select id="gate47-actor-role">
+                      <option value="Worker">Worker</option>
+                      <option value="Foreman" selected>Foreman</option>
+                      <option value="Verifier">Verifier</option>
+                    </select>
+                  </label>
+                  <button type="button" id="gate47-save-metadata">
+                    Save Ownership &amp; Readiness
+                  </button>
+                  <p
+                    id="gate47-status"
+                    class="banner"
+                    data-kind="info"
+                    role="status"
+                    aria-live="polite"
+                  ></p>
+                </div>
+
                 <div id="gate44-transition" class="transition-panel">
                   <h4>Update Work Status</h4>
                   <p class="demo-role-warning">
@@ -389,8 +448,9 @@
                 <pre id="gate42-audit-pre"></pre>
               </div>
               <p id="board-detail-placeholder" class="board-placeholder">
-                Select an issue from the board to view persisted fields, update
-                work status, and review audit history.
+                Select an issue from the board to view persisted fields, edit
+                responsible person and readiness, update work status, and review
+                audit history.
               </p>
             </div>
           </div>

@@ -211,12 +211,23 @@ export function displayResponsiblePerson(issue: StoredIssue): string {
 
 /**
  * Explain that an issue still exists but is hidden by the active board filter.
- * Used when a transition moves the record out of the current status filter.
+ * Used when a transition or metadata edit moves the record out of the current view.
  */
 export function formatIssueHiddenByFilterMessage(
   issue: StoredIssue,
   filters: BoardFilters,
 ): string {
+  const hiddenByResponsible =
+    filters.responsible === "UNASSIGNED"
+      ? issue.responsiblePerson != null
+      : filters.responsible !== "ALL" &&
+        issue.responsiblePerson !== filters.responsible;
+
+  if (hiddenByResponsible) {
+    const owner = displayResponsiblePerson(issue);
+    return `Issue ${issue.id} still exists with status ${issue.status} (Owner: ${owner}), but is hidden by the Responsible filter (${filters.responsible}). Switch Responsible to ALL, UNASSIGNED, or ${owner}.`;
+  }
+
   const filterLabel = filters.status;
   const suggestions =
     issue.status === "VERIFIED_CLOSED"

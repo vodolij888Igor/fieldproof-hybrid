@@ -26,6 +26,7 @@ import {
   listIssueAuditEvents,
   listStoredIssues,
   loadStoredIssueById,
+  persistIssueMetadataUpdate,
   persistLifecycleTransition,
 } from "./issue-persistence";
 import { showWorkspace } from "./shell";
@@ -46,6 +47,13 @@ type Gate42Elements = {
   detailStatusEl: HTMLElement;
   detailPre: HTMLPreElement;
   auditPre: HTMLPreElement;
+  metadataPanel: HTMLElement;
+  metadataResponsibleInput: HTMLInputElement;
+  metadataReadinessInput: HTMLTextAreaElement;
+  metadataActorLabelInput: HTMLInputElement;
+  metadataActorRoleSelect: HTMLSelectElement;
+  metadataSaveBtn: HTMLButtonElement;
+  metadataStatusEl: HTMLElement;
   transitionPanel: HTMLElement;
   currentStatusEl: HTMLElement;
   actorLabelInput: HTMLInputElement;
@@ -64,8 +72,14 @@ let allIssues: StoredIssue[] = [];
 let filters: BoardFilters = { ...DEFAULT_BOARD_FILTERS };
 let selectedId: string | null = null;
 let selectedIssue: StoredIssue | null = null;
+/** Baseline used for optimistic metadata concurrency (set when detail loads). */
+let metadataBaseline: {
+  responsiblePerson: string | null;
+  readinessCondition: string | null;
+} | null = null;
 let busy = false;
 let transitionBusy = false;
+let metadataBusy = false;
 let detailLoadToken = 0;
 
 function $(id: string): HTMLElement {
@@ -145,11 +159,62 @@ function setTransitionStatus(
   els.transitionStatusEl.dataset.kind = kind;
 }
 
+function setMetadataStatus(
+  message: string,
+  kind: "info" | "error" | "ok" = "info",
+): void {
+  if (!els) {
+    return;
+  }
+  els.metadataStatusEl.textContent = message;
+  els.metadataStatusEl.dataset.kind = kind;
+}
+
 function selectedDemoRole(): DemoActorRole {
   const value = els?.actorRoleSelect.value ?? "Worker";
   return (DEMO_ACTOR_ROLES as readonly string[]).includes(value)
     ? (value as DemoActorRole)
     : "Worker";
+}
+
+function selectedMetadataDemoRole(): DemoActorRole {
+  const value = els?.metadataActorRoleSelect.value ?? "Foreman";
+  return (DEMO_ACTOR_ROLES as readonly string[]).includes(value)
+    ? (value as DemoActorRole)
+    : "Foreman";
+}
+
+function syncMetadataForm(issue: StoredIssue | null): void {
+  if (!els) {
+    return;
+  }
+  if (!issue) {
+    metadataBaseline = null;
+    els.metadataResponsibleInput.value = "";
+    els.metadataReadinessInput.value = "";
+    els.metadataSaveBtn.disabled = true;
+    return;
+  }
+
+  metadataBaseline = {
+    responsiblePerson: issue.responsiblePerson,
+    readinessCondition: issue.readinessCondition,
+  };
+  // Empty inputs mean Unassigned / Not specified — never invent display words into the form.
+  els.metadataResponsibleInput.value = issue.responsiblePerson ?? "";
+  els.metadataReadinessInput.value = issue.readinessCondition ?? "";
+  const closed = issue.status === "VERIFIED_CLOSED";
+  els.metadataResponsibleInput.disabled = closed || metadataBusy;
+  els.metadataReadinessInput.disabled = closed || metadataBusy;
+  els.metadataActorLabelInput.disabled = closed || metadataBusy;
+  els.metadataActorRoleSelect.disabled = closed || metadataBusy;
+  els.metadataSaveBtn.disabled = closed || metadataBusy;
+  if (closed) {
+    setMetadataStatus(
+      "Verified-closed issues are read-only for ownership/readiness. Reopen first to edit.",
+      "info",
+    );
+  }
 }
 
 function transitionRequiresConfirmation(
@@ -231,8 +296,10 @@ function clearDetailPanel(): void {
   els.auditPre.textContent = "";
   selectedIssue = null;
   syncTransitionForm(null);
+  syncMetadataForm(null);
   setDetailStatus("", "info");
   setTransitionStatus("", "info");
+  setMetadataStatus("", "info");
   syncDetailPlaceholder();
 }
 
@@ -272,7 +339,9 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
   els.auditPre.textContent = "Loading audit history…";
   selectedIssue = null;
   syncTransitionForm(null);
+  syncMetadataForm(null);
   setDetailStatus("Reading issue + audit (getDoc / getDocs).", "info");
+  setMetadataStatus("", "info");
   // Keep the judge on the Issue Board workspace when opening a record.
   showWorkspace("board");
 
@@ -287,6 +356,7 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
       els.auditPre.textContent = "";
       selectedIssue = null;
       syncTransitionForm(null);
+      syncMetadataForm(null);
       setDetailStatus("Issue missing in Firestore.", "error");
       setBoardStatus(`Issue ${issueId} not found.`, "error");
       return;
@@ -295,6 +365,7 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
     selectedIssue = issue;
     els.detailPre.textContent = formatIssueDetailLines(issue).join("\n");
     syncTransitionForm(issue);
+    syncMetadataForm(issue);
 
     try {
       const { events, skippedInvalid } = await listIssueAuditEvents(issueId);
@@ -328,6 +399,7 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
     els.auditPre.textContent = "";
     selectedIssue = null;
     syncTransitionForm(null);
+    syncMetadataForm(null);
     setDetailStatus("Failed to load issue detail.", "error");
     setBoardStatus(formatPersistenceError(err), "error");
   }
@@ -504,11 +576,78 @@ function populateStatusFilter(): void {
   els.statusFilter.value = DEFAULT_BOARD_FILTERS.status;
 }
 
-function newClientRequestId(): string {
+function newClientRequestId(prefix: "status" | "meta" = "status"): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return `status-${crypto.randomUUID()}`;
+    return `${prefix}-${crypto.randomUUID()}`;
   }
-  return `status-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+async function saveHumanMetadata(): Promise<void> {
+  if (!els || !selectedIssue || !metadataBaseline || metadataBusy) {
+    return;
+  }
+
+  const issueSnapshot = selectedIssue;
+  const persistence = getPersistenceStatus();
+  if (!persistence.ready || !persistence.usingEmulator) {
+    setMetadataStatus(
+      persistence.message ||
+        "GATE 4.7a refused write: Firestore emulator is required.",
+      "error",
+    );
+    return;
+  }
+
+  metadataBusy = true;
+  els.metadataSaveBtn.disabled = true;
+  els.metadataResponsibleInput.disabled = true;
+  els.metadataReadinessInput.disabled = true;
+  els.metadataActorLabelInput.disabled = true;
+  els.metadataActorRoleSelect.disabled = true;
+  setMetadataStatus(
+    "Saving ownership/readiness (emulator transaction)…",
+    "info",
+  );
+
+  const clientRequestId = newClientRequestId("meta");
+  const result = await persistIssueMetadataUpdate({
+    issueId: issueSnapshot.id,
+    expectedResponsiblePerson: metadataBaseline.responsiblePerson,
+    expectedReadinessCondition: metadataBaseline.readinessCondition,
+    responsiblePersonInput: els.metadataResponsibleInput.value,
+    readinessConditionInput: els.metadataReadinessInput.value,
+    actor: {
+      label: els.metadataActorLabelInput.value,
+      role: selectedMetadataDemoRole(),
+    },
+    nowIso: new Date().toISOString(),
+    clientRequestId,
+  });
+
+  metadataBusy = false;
+
+  if (!result.ok) {
+    syncMetadataForm(selectedIssue);
+    setMetadataStatus(`${result.code}: ${result.error}`, "error");
+    setDetailStatus("Metadata save rejected — persisted issue unchanged.", "error");
+    return;
+  }
+
+  setMetadataStatus(
+    result.alreadyApplied
+      ? `Already applied metadata update (idempotent). Changed: ${result.audit.changedFields.join(", ") || "none"}.`
+      : `Saved ownership/readiness. Changed: ${result.audit.changedFields.join(", ")}. Status remained ${result.issue.status}.`,
+    "ok",
+  );
+  setDetailStatus(
+    `Metadata updated for ${result.issue.id}. Refreshing board + audit…`,
+    "ok",
+  );
+
+  selectedId = result.issue.id;
+  await refreshIssueBoard("event");
+  notifySavedIssueSync();
 }
 
 async function applyHumanTransition(): Promise<void> {
@@ -594,6 +733,13 @@ export function initializeGate42Ui(): void {
     detailStatusEl: $("gate42-detail-status"),
     detailPre: $("gate42-detail-pre") as HTMLPreElement,
     auditPre: $("gate42-audit-pre") as HTMLPreElement,
+    metadataPanel: $("gate47-metadata"),
+    metadataResponsibleInput: $("gate47-responsible") as HTMLInputElement,
+    metadataReadinessInput: $("gate47-readiness") as HTMLTextAreaElement,
+    metadataActorLabelInput: $("gate47-actor-label") as HTMLInputElement,
+    metadataActorRoleSelect: $("gate47-actor-role") as HTMLSelectElement,
+    metadataSaveBtn: $("gate47-save-metadata") as HTMLButtonElement,
+    metadataStatusEl: $("gate47-status"),
     transitionPanel: $("gate44-transition"),
     currentStatusEl: $("gate44-current-status"),
     actorLabelInput: $("gate44-actor-label") as HTMLInputElement,
@@ -611,6 +757,7 @@ export function initializeGate42Ui(): void {
   els.blockerFilter.value = DEFAULT_BOARD_FILTERS.blocker;
   populateResponsibleFilterOptions([]);
   syncTransitionForm(null);
+  syncMetadataForm(null);
   syncDetailPlaceholder();
 
   els.refreshBtn.addEventListener("click", () => {
@@ -644,6 +791,9 @@ export function initializeGate42Ui(): void {
   });
   els.applyBtn.addEventListener("click", () => {
     void applyHumanTransition();
+  });
+  els.metadataSaveBtn.addEventListener("click", () => {
+    void saveHumanMetadata();
   });
 
   window.addEventListener(ISSUES_CHANGED_EVENT, () => {

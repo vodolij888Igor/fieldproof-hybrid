@@ -33,6 +33,12 @@ import {
   type PersistLifecycleRequest,
 } from "./domain/lifecycle-persist";
 import type { LifecycleAuditEvent } from "./domain/lifecycle";
+import {
+  evaluateMetadataPersistence,
+  type PersistMetadataEvaluation,
+  type PersistMetadataRequest,
+} from "./domain/issue-metadata-persist";
+import type { IssueMetadataAuditEvent } from "./domain/issue-metadata";
 import { redactSensitive } from "./redact";
 
 const ISSUES_COLLECTION = "issues";
@@ -261,6 +267,131 @@ export async function persistLifecycleTransition(
       transaction.update(issueRef, {
         status: evaluation.issue.status,
         blocker: evaluation.issue.blocker,
+        updatedAt: evaluation.issue.updatedAt,
+      });
+      transaction.set(auditRef, {
+        ...evaluation.audit,
+        clientRequestId: evaluation.auditEventId,
+      });
+
+      return {
+        ok: true as const,
+        issue: evaluation.issue,
+        audit: evaluation.audit,
+        auditEventId: evaluation.auditEventId,
+        alreadyApplied: false,
+      };
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      code: "PERSISTENCE_FAILED",
+      error: formatPersistenceError(err),
+    };
+  }
+}
+
+export type PersistIssueMetadataResult =
+  | {
+      ok: true;
+      issue: StoredIssue;
+      audit: IssueMetadataAuditEvent;
+      auditEventId: string;
+      alreadyApplied: boolean;
+    }
+  | Extract<PersistMetadataEvaluation, { ok: false }>;
+
+/**
+ * GATE 4.7a — atomically persist human responsible/readiness edits + audit.
+ * Does not change status, blocker, title, note, location, or AI provenance.
+ * Setting readiness text never transitions to READY_TO_RESUME.
+ */
+export async function persistIssueMetadataUpdate(
+  request: PersistMetadataRequest,
+): Promise<PersistIssueMetadataResult> {
+  let firestore: Firestore;
+  try {
+    firestore = requireEmulatorDb();
+  } catch (err) {
+    return {
+      ok: false,
+      code: "EMULATOR_REQUIRED",
+      error:
+        err instanceof Error
+          ? err.message
+          : "GATE 4.7a refused write: Firestore emulator is required.",
+    };
+  }
+
+  const issueRef = doc(firestore, ISSUES_COLLECTION, request.issueId);
+  const auditRef = doc(
+    firestore,
+    ISSUES_COLLECTION,
+    request.issueId,
+    AUDIT_SUBCOLLECTION,
+    request.clientRequestId.trim(),
+  );
+
+  try {
+    return await runTransaction(firestore, async (transaction) => {
+      const issueSnap = await transaction.get(issueRef);
+      const auditSnap = await transaction.get(auditRef);
+
+      const persistedIssue = issueSnap.exists()
+        ? normalizeStoredIssue(issueSnap.data(), issueSnap.id)
+        : null;
+
+      const auditData = auditSnap.exists() ? auditSnap.data() : null;
+      const existingAudit = auditSnap.exists()
+        ? {
+            exists: true as const,
+            issueId:
+              typeof auditData?.issueId === "string"
+                ? (auditData.issueId as string)
+                : issueSnap.id,
+            type:
+              typeof auditData?.type === "string"
+                ? (auditData.type as string)
+                : null,
+            nextResponsiblePerson:
+              typeof auditData?.nextResponsiblePerson === "string"
+                ? (auditData.nextResponsiblePerson as string)
+                : auditData?.nextResponsiblePerson === null
+                  ? null
+                  : undefined,
+            nextReadinessCondition:
+              typeof auditData?.nextReadinessCondition === "string"
+                ? (auditData.nextReadinessCondition as string)
+                : auditData?.nextReadinessCondition === null
+                  ? null
+                  : undefined,
+          }
+        : { exists: false as const };
+
+      const evaluation = evaluateMetadataPersistence({
+        persistedIssue,
+        existingAudit,
+        request,
+      });
+
+      if (!evaluation.ok) {
+        return evaluation;
+      }
+
+      if (!evaluation.needsWrite) {
+        return {
+          ok: true as const,
+          issue: evaluation.issue,
+          audit: evaluation.audit,
+          auditEventId: evaluation.auditEventId,
+          alreadyApplied: true,
+        };
+      }
+
+      // Writes only after all reads. Update approved metadata fields only.
+      transaction.update(issueRef, {
+        responsiblePerson: evaluation.issue.responsiblePerson,
+        readinessCondition: evaluation.issue.readinessCondition,
         updatedAt: evaluation.issue.updatedAt,
       });
       transaction.set(auditRef, {
