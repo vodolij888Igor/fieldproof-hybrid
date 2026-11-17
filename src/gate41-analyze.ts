@@ -20,7 +20,8 @@ export interface AnalyzeImagePayload {
   userImageBytes?: Uint8Array;
 }
 
-async function resolveInlineImagePart(
+/** Exported for unit tests — production Analyze uses this same resolver. */
+export async function resolveInlineImagePart(
   worker: WorkerCaptureInput,
   payload: AnalyzeImagePayload,
 ): Promise<InlineDataPart> {
