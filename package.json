@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:integration": "node scripts/run-emulator-integration.mjs",
+    "test:rules": "node scripts/run-rules-tests.mjs",
     "emulators:firestore": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.json",
     "emulators:firestore:test": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.test.json --project fieldproof-hybrid-test"
   },
@@ -17,6 +18,7 @@
     "firebase": "^12.5.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
     "typescript": "~5.9.3",
     "vite": "^7.1.12",
     "vitest": "^3.2.4"

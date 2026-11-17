@@ -1,0 +1,20 @@
+{
+  "firestore": {
+    "rules": "firestore.judge.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8082
+    },
+    "ui": {
+      "enabled": false
+    },
+    "hub": {
+      "port": 4402
+    },
+    "logging": {
+      "port": 4502
+    }
+  }
+}

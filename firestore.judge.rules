@@ -1,0 +1,344 @@
+rules_version = '2';
+/**
+ * GATE 4.8b — Candidate judge/visitor-scoped Firestore Security Rules.
+ *
+ * NOT wired into firebase.json. Do NOT deploy until a later founder-approved gate.
+ *
+ * Path contract:
+ *   visitors/{uid}/issues/{issueId}
+ *   visitors/{uid}/issues/{issueId}/audit/{eventId}
+ *
+ * Trust boundaries:
+ * - request.auth.uid isolates visitors.
+ * - Demo Worker/Foreman/Verifier labels are NOT authorization.
+ * - Rules do NOT prove physical inspection, human intent, or genuine
+ *   SDK inferenceSource provenance.
+ *
+ * Audit atomicity protocol:
+ * - Create: audit id == clientSubmissionId (== issueId), same batch.
+ * - Update: issue.lastAuditEventId == audit id (== clientRequestId), same batch.
+ * Current product persistence does not yet speak this protocol.
+ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.uid is string
+        && request.auth.uid.size() > 0;
+    }
+
+    function isVisitor(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isStatus(value) {
+      return value in [
+        'OPEN', 'BLOCKED', 'READY_TO_RESUME', 'WORK_REPORTED_DONE',
+        'PENDING_VERIFICATION', 'REOPENED', 'VERIFIED_CLOSED'
+      ];
+    }
+
+    function isDemoRoleLabel(value) {
+      return value in ['Worker', 'Foreman', 'Verifier'];
+    }
+
+    function nonEmptyString(value, maxLen) {
+      return value is string && value.size() > 0 && value.size() <= maxLen;
+    }
+
+    function optionalString(value, maxLen) {
+      return value == null || (value is string && value.size() <= maxLen);
+    }
+
+    function isoLike(value) {
+      return value is string && value.size() >= 20 && value.size() <= 40;
+    }
+
+    function opt(data, key) {
+      return data.get(key, null);
+    }
+
+    function issueKeysOk(data) {
+      return data.keys().hasOnly([
+        'id', 'originalNote', 'locationLabel', 'title', 'description', 'category',
+        'blocker', 'suggestedNextAction', 'status', 'createdAt', 'updatedAt',
+        'inferenceSource', 'humanConfirmed', 'imageProvenance', 'syntheticFixtureId',
+        'userImageFileName', 'userImageMimeType', 'aiSuggestedLocation',
+        'clientSubmissionId', 'responsiblePerson', 'readinessCondition',
+        'lastAuditEventId'
+      ]);
+    }
+
+    function provenanceOk(data) {
+      return (
+          data.imageProvenance == 'synthetic_fixture'
+          && nonEmptyString(data.syntheticFixtureId, 120)
+          && opt(data, 'userImageFileName') == null
+          && opt(data, 'userImageMimeType') == null
+        )
+        || (
+          data.imageProvenance == 'user_upload'
+          && opt(data, 'syntheticFixtureId') == null
+          && nonEmptyString(data.userImageFileName, 240)
+          && data.userImageMimeType in ['image/jpeg', 'image/png']
+        );
+    }
+
+    function validIssueShape(data, issueId) {
+      return issueKeysOk(data)
+        && data.id == issueId
+        && nonEmptyString(data.originalNote, 4000)
+        && nonEmptyString(data.locationLabel, 500)
+        && nonEmptyString(data.title, 500)
+        && nonEmptyString(data.description, 4000)
+        && nonEmptyString(data.category, 120)
+        && data.blocker is bool
+        && nonEmptyString(data.suggestedNextAction, 2000)
+        && isStatus(data.status)
+        && isoLike(data.createdAt)
+        && isoLike(data.updatedAt)
+        && nonEmptyString(data.inferenceSource, 120)
+        && data.humanConfirmed == true
+        && provenanceOk(data)
+        && optionalString(opt(data, 'aiSuggestedLocation'), 500)
+        && nonEmptyString(data.clientSubmissionId, 120)
+        && optionalString(opt(data, 'responsiblePerson'), 120)
+        && optionalString(opt(data, 'readinessCondition'), 500)
+        && optionalString(opt(data, 'lastAuditEventId'), 120);
+    }
+
+    function evidenceFrozen() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return after.id == before.id
+        && after.originalNote == before.originalNote
+        && after.locationLabel == before.locationLabel
+        && after.title == before.title
+        && after.description == before.description
+        && after.category == before.category
+        && after.suggestedNextAction == before.suggestedNextAction
+        && after.createdAt == before.createdAt
+        && after.inferenceSource == before.inferenceSource
+        && after.humanConfirmed == before.humanConfirmed
+        && after.imageProvenance == before.imageProvenance
+        && opt(after, 'syntheticFixtureId') == opt(before, 'syntheticFixtureId')
+        && opt(after, 'userImageFileName') == opt(before, 'userImageFileName')
+        && opt(after, 'userImageMimeType') == opt(before, 'userImageMimeType')
+        && opt(after, 'aiSuggestedLocation') == opt(before, 'aiSuggestedLocation')
+        && after.clientSubmissionId == before.clientSubmissionId;
+    }
+
+    function transitionAllowed(fromStatus, toStatus) {
+      return (fromStatus == 'OPEN' && toStatus == 'BLOCKED')
+        || (fromStatus == 'BLOCKED' && toStatus == 'READY_TO_RESUME')
+        || (fromStatus == 'READY_TO_RESUME' && toStatus == 'WORK_REPORTED_DONE')
+        || (fromStatus == 'WORK_REPORTED_DONE' && toStatus == 'PENDING_VERIFICATION')
+        || (fromStatus == 'PENDING_VERIFICATION' && toStatus in ['VERIFIED_CLOSED', 'REOPENED'])
+        || (fromStatus == 'VERIFIED_CLOSED' && toStatus == 'REOPENED')
+        || (fromStatus == 'REOPENED' && toStatus in ['BLOCKED', 'READY_TO_RESUME']);
+    }
+
+    function blockerOk(fromStatus, toStatus, nextBlocker) {
+      return (toStatus == 'BLOCKED' && nextBlocker == true)
+        || (fromStatus == 'BLOCKED' && toStatus == 'READY_TO_RESUME' && nextBlocker == false)
+        || (
+          toStatus != 'BLOCKED'
+          && !(fromStatus == 'BLOCKED' && toStatus == 'READY_TO_RESUME')
+          && nextBlocker == resource.data.blocker
+        );
+    }
+
+    function issuePath(uid, issueId) {
+      return /databases/$(database)/documents/visitors/$(uid)/issues/$(issueId);
+    }
+
+    function auditPath(uid, issueId, eventId) {
+      return /databases/$(database)/documents/visitors/$(uid)/issues/$(issueId)/audit/$(eventId);
+    }
+
+    function createWithAudit(uid, issueId, data) {
+      let audit = getAfter(auditPath(uid, issueId, data.clientSubmissionId)).data;
+      return validIssueShape(data, issueId)
+        && data.status == 'OPEN'
+        && data.createdAt == data.updatedAt
+        && data.clientSubmissionId == issueId
+        && (
+          !('lastAuditEventId' in data)
+          || data.lastAuditEventId == null
+          || data.lastAuditEventId == data.clientSubmissionId
+        )
+        && existsAfter(auditPath(uid, issueId, data.clientSubmissionId))
+        && audit.type == 'issue_created'
+        && audit.humanConfirmed == true
+        && audit.clientSubmissionId == data.clientSubmissionId
+        && audit.inferenceSource == data.inferenceSource
+        && audit.at == data.createdAt;
+    }
+
+    function metadataUpdateWithAudit(uid, issueId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let eventId = after.lastAuditEventId;
+      let audit = getAfter(auditPath(uid, issueId, eventId)).data;
+      return validIssueShape(after, issueId)
+        && evidenceFrozen()
+        && after.status == before.status
+        && after.blocker == before.blocker
+        && before.status != 'VERIFIED_CLOSED'
+        && after.updatedAt != before.updatedAt
+        && isoLike(after.updatedAt)
+        && nonEmptyString(eventId, 120)
+        && eventId != opt(before, 'lastAuditEventId')
+        && existsAfter(auditPath(uid, issueId, eventId))
+        && audit.type == 'issue_metadata_updated'
+        && audit.initiation == 'human'
+        && audit.humanConfirmed == true
+        && audit.issueId == issueId
+        && audit.clientRequestId == eventId
+        && isDemoRoleLabel(audit.actorRole)
+        && nonEmptyString(audit.actorLabel, 120)
+        && opt(audit, 'previousResponsiblePerson') == opt(before, 'responsiblePerson')
+        && opt(audit, 'nextResponsiblePerson') == opt(after, 'responsiblePerson')
+        && opt(audit, 'previousReadinessCondition') == opt(before, 'readinessCondition')
+        && opt(audit, 'nextReadinessCondition') == opt(after, 'readinessCondition');
+    }
+
+    function lifecycleUpdateWithAudit(uid, issueId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let eventId = after.lastAuditEventId;
+      let audit = getAfter(auditPath(uid, issueId, eventId)).data;
+      return validIssueShape(after, issueId)
+        && evidenceFrozen()
+        && opt(after, 'responsiblePerson') == opt(before, 'responsiblePerson')
+        && opt(after, 'readinessCondition') == opt(before, 'readinessCondition')
+        && after.status != before.status
+        && transitionAllowed(before.status, after.status)
+        && blockerOk(before.status, after.status, after.blocker)
+        && after.updatedAt != before.updatedAt
+        && isoLike(after.updatedAt)
+        && nonEmptyString(eventId, 120)
+        && eventId != opt(before, 'lastAuditEventId')
+        && existsAfter(auditPath(uid, issueId, eventId))
+        && audit.type == 'status_transition'
+        && audit.initiation == 'human'
+        && audit.humanConfirmed == true
+        && audit.issueId == issueId
+        && audit.previousStatus == before.status
+        && audit.nextStatus == after.status
+        && audit.clientRequestId == eventId
+        && isDemoRoleLabel(audit.actorRole)
+        && nonEmptyString(audit.actorLabel, 120);
+    }
+
+    function createdAuditOk(data, issueId) {
+      return data.keys().hasOnly([
+          'type', 'at', 'inferenceSource', 'humanConfirmed', 'clientSubmissionId'
+        ])
+        && data.type == 'issue_created'
+        && isoLike(data.at)
+        && nonEmptyString(data.inferenceSource, 120)
+        && data.humanConfirmed == true
+        && data.clientSubmissionId == issueId;
+    }
+
+    function metadataAuditOk(data, issueId, eventId) {
+      return data.keys().hasOnly([
+          'type', 'issueId', 'at', 'actorLabel', 'actorRole', 'humanConfirmed',
+          'initiation', 'changedFields', 'previousResponsiblePerson',
+          'nextResponsiblePerson', 'previousReadinessCondition',
+          'nextReadinessCondition', 'clientRequestId'
+        ])
+        && data.type == 'issue_metadata_updated'
+        && data.issueId == issueId
+        && isoLike(data.at)
+        && nonEmptyString(data.actorLabel, 120)
+        && isDemoRoleLabel(data.actorRole)
+        && data.humanConfirmed == true
+        && data.initiation == 'human'
+        && data.changedFields is list
+        && data.changedFields.size() > 0
+        && data.changedFields.size() <= 2
+        && optionalString(opt(data, 'previousResponsiblePerson'), 120)
+        && optionalString(opt(data, 'nextResponsiblePerson'), 120)
+        && optionalString(opt(data, 'previousReadinessCondition'), 500)
+        && optionalString(opt(data, 'nextReadinessCondition'), 500)
+        && data.clientRequestId == eventId;
+    }
+
+    function lifecycleAuditOk(data, issueId, eventId) {
+      return data.keys().hasOnly([
+          'type', 'issueId', 'previousStatus', 'nextStatus', 'at', 'actorLabel',
+          'actorRole', 'reason', 'notes', 'humanConfirmed', 'initiation',
+          'priorClosureStatus', 'clientRequestId'
+        ])
+        && data.type == 'status_transition'
+        && data.issueId == issueId
+        && isStatus(data.previousStatus)
+        && isStatus(data.nextStatus)
+        && data.previousStatus != data.nextStatus
+        && transitionAllowed(data.previousStatus, data.nextStatus)
+        && isoLike(data.at)
+        && nonEmptyString(data.actorLabel, 120)
+        && isDemoRoleLabel(data.actorRole)
+        && optionalString(opt(data, 'reason'), 2000)
+        && optionalString(opt(data, 'notes'), 4000)
+        && data.humanConfirmed == true
+        && data.initiation == 'human'
+        && (opt(data, 'priorClosureStatus') == null || isStatus(data.priorClosureStatus))
+        && data.clientRequestId == eventId;
+    }
+
+    match /visitors/{uid}/issues/{issueId} {
+      allow read: if isVisitor(uid);
+
+      allow create: if isVisitor(uid)
+        && createWithAudit(uid, issueId, request.resource.data);
+
+      allow update: if isVisitor(uid)
+        && (
+          request.resource.data.status == resource.data.status
+            ? metadataUpdateWithAudit(uid, issueId)
+            : lifecycleUpdateWithAudit(uid, issueId)
+        );
+
+      allow delete: if false;
+
+      match /audit/{eventId} {
+        allow read: if isVisitor(uid);
+
+        allow create: if isVisitor(uid)
+          && (
+            (
+              eventId == issueId
+              && createdAuditOk(request.resource.data, issueId)
+              && existsAfter(issuePath(uid, issueId))
+              && getAfter(issuePath(uid, issueId)).data.clientSubmissionId == eventId
+            )
+            || (
+              eventId == request.resource.data.clientRequestId
+              && metadataAuditOk(request.resource.data, issueId, eventId)
+              && existsAfter(issuePath(uid, issueId))
+              && getAfter(issuePath(uid, issueId)).data.lastAuditEventId == eventId
+            )
+            || (
+              eventId == request.resource.data.clientRequestId
+              && lifecycleAuditOk(request.resource.data, issueId, eventId)
+              && existsAfter(issuePath(uid, issueId))
+              && getAfter(issuePath(uid, issueId)).data.lastAuditEventId == eventId
+            )
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /issues/{issueId} {
+      allow read, write: if false;
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+  }
+}

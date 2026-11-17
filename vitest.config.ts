@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
-    // Live emulator integration suites run via vitest.integration.config.ts only.
-    exclude: ["src/integration/**", "node_modules/**"],
+    // Live emulator / rules suites use dedicated configs + ports.
+    exclude: ["src/integration/**", "src/rules/**", "node_modules/**"],
   },
 });
