@@ -16,6 +16,7 @@ import {
 import { isLocalhost, loadSpikeConfig, type SpikeConfig } from "./config";
 import { ISSUE_JSON_SCHEMA } from "./issue-schema";
 import {
+  ensurePersistenceReady,
   initializeIssuePersistence,
   type FirestorePersistenceStatus,
 } from "./issue-persistence";
@@ -128,4 +129,17 @@ export function getFirebaseServices(): FirebaseServices {
     throw new Error("Firebase services are not initialized.");
   }
   return services;
+}
+
+/**
+ * Completes visitor Anonymous Auth when VITE_PERSISTENCE_MODE=visitor.
+ * Legacy founder emulator mode is unchanged.
+ */
+export async function ensureFirebasePersistenceReady(): Promise<FirestorePersistenceStatus> {
+  getFirebaseServices();
+  const persistence = await ensurePersistenceReady();
+  if (services) {
+    services.persistence = persistence;
+  }
+  return persistence;
 }

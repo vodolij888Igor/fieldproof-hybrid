@@ -9,6 +9,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/integration/**/*.emulator.test.ts"],
+    exclude: [
+      "src/integration/judge-visitor.emulator.test.ts",
+      "node_modules/**",
+    ],
     fileParallelism: false,
     sequence: { concurrent: false },
     testTimeout: 60_000,

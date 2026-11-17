@@ -50,6 +50,41 @@ Optional `.env.local` keys (defaults shown in `.env.example`):
 - `VITE_FIRESTORE_EMULATOR_HOST=127.0.0.1`
 - `VITE_FIRESTORE_EMULATOR_PORT=8080`
 
+## GATE 4.8c — visitor-scoped persistence (optional, isolated)
+
+Default product mode remains **legacy** flat `issues/` on the founder/dev emulator (`:8080`).
+
+To exercise Anonymous Auth + `visitors/{uid}/issues` against committed `firestore.judge.rules` (never production):
+
+```bash
+npm run emulators:judge
+```
+
+Uses `firebase.emulator.judge-integration.json`:
+
+- Project: `demo-fieldproof-judge-integration`
+- Auth emulator: `127.0.0.1:9098`
+- Firestore emulator: `127.0.0.1:8083` with `firestore.judge.rules`
+
+Then set in `.env.local` (do **not** use port `8080` in visitor mode):
+
+```bash
+VITE_PERSISTENCE_MODE=visitor
+VITE_FIRESTORE_EMULATOR_HOST=127.0.0.1
+VITE_FIRESTORE_EMULATOR_PORT=8083
+VITE_AUTH_EMULATOR_HOST=127.0.0.1
+VITE_AUTH_EMULATOR_PORT=9098
+VITE_JUDGE_PROJECT_ID=demo-fieldproof-judge-integration
+```
+
+Automated Client SDK suite (owns its emulator processes; never touches `:8080`):
+
+```bash
+npm run test:judge-integration
+```
+
+Production `firestore.rules` stay deny-all. `firestore.judge.rules` are **not** deployed by this gate. Demo Worker/Foreman/Verifier labels are not Auth roles.
+
 ## Start localhost test
 
 ```bash

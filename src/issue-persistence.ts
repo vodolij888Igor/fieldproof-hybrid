@@ -1,5 +1,4 @@
 import {
-  addDoc,
   collection,
   connectFirestoreEmulator,
   doc,
@@ -7,7 +6,7 @@ import {
   getDocs,
   getFirestore,
   runTransaction,
-  setDoc,
+  writeBatch,
   type Firestore,
 } from "firebase/firestore";
 import type { FirebaseApp } from "firebase/app";
@@ -39,9 +38,20 @@ import {
   type PersistMetadataRequest,
 } from "./domain/issue-metadata-persist";
 import type { IssueMetadataAuditEvent } from "./domain/issue-metadata";
+import {
+  resolvePersistenceMode,
+  resolveVisitorEmulatorEndpoints,
+  type PersistenceMode,
+} from "./persistence-mode";
+import {
+  ensureAnonymousVisitor,
+  getJudgeFirebaseApp,
+  getVisitorAuthStatus,
+  initializeVisitorAuth,
+} from "./visitor-auth";
 import { redactSensitive } from "./redact";
 
-const ISSUES_COLLECTION = "issues";
+const LEGACY_ISSUES_COLLECTION = "issues";
 const AUDIT_SUBCOLLECTION = "audit";
 const LAST_ISSUE_KEY = "fieldproof.gate41.lastIssueId";
 
@@ -51,16 +61,21 @@ export interface FirestorePersistenceStatus {
   host: string | null;
   port: number | null;
   message: string;
+  mode: PersistenceMode;
+  authUid: string | null;
 }
 
 let db: Firestore | null = null;
 let emulatorConnected = false;
+let mode: PersistenceMode = "legacy";
 let status: FirestorePersistenceStatus = {
   ready: false,
   usingEmulator: false,
   host: null,
   port: null,
   message: "Firestore not initialized.",
+  mode: "legacy",
+  authUid: null,
 };
 
 function readOptionalEnv(key: string): string {
@@ -68,19 +83,79 @@ function readOptionalEnv(key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/**
- * GATE 4.1 persistence is emulator-only by design.
- * Never writes to production Firestore from this spike.
- */
-export function initializeIssuePersistence(app: FirebaseApp): FirestorePersistenceStatus {
-  if (db) {
-    return status;
+function issueDocRef(firestore: Firestore, uid: string | null, issueId: string) {
+  if (mode === "visitor") {
+    if (!uid) {
+      throw new Error("GATE 4.8c: authenticated visitor UID required.");
+    }
+    return doc(firestore, "visitors", uid, "issues", issueId);
   }
+  return doc(firestore, LEGACY_ISSUES_COLLECTION, issueId);
+}
 
+function issuesCollectionRef(firestore: Firestore, uid: string | null) {
+  if (mode === "visitor") {
+    if (!uid) {
+      throw new Error("GATE 4.8c: authenticated visitor UID required.");
+    }
+    return collection(firestore, "visitors", uid, "issues");
+  }
+  return collection(firestore, LEGACY_ISSUES_COLLECTION);
+}
+
+function auditDocRef(
+  firestore: Firestore,
+  uid: string | null,
+  issueId: string,
+  eventId: string,
+) {
+  if (mode === "visitor") {
+    if (!uid) {
+      throw new Error("GATE 4.8c: authenticated visitor UID required.");
+    }
+    return doc(firestore, "visitors", uid, "issues", issueId, AUDIT_SUBCOLLECTION, eventId);
+  }
+  return doc(
+    firestore,
+    LEGACY_ISSUES_COLLECTION,
+    issueId,
+    AUDIT_SUBCOLLECTION,
+    eventId,
+  );
+}
+
+function auditCollectionRef(
+  firestore: Firestore,
+  uid: string | null,
+  issueId: string,
+) {
+  if (mode === "visitor") {
+    if (!uid) {
+      throw new Error("GATE 4.8c: authenticated visitor UID required.");
+    }
+    return collection(
+      firestore,
+      "visitors",
+      uid,
+      "issues",
+      issueId,
+      AUDIT_SUBCOLLECTION,
+    );
+  }
+  return collection(
+    firestore,
+    LEGACY_ISSUES_COLLECTION,
+    issueId,
+    AUDIT_SUBCOLLECTION,
+  );
+}
+
+function initializeLegacyPersistence(app: FirebaseApp): FirestorePersistenceStatus {
+  mode = "legacy";
   const useEmulatorFlag = readOptionalEnv("VITE_USE_FIRESTORE_EMULATOR");
   const useEmulator =
     useEmulatorFlag === ""
-      ? true // default ON for this spike
+      ? true
       : useEmulatorFlag === "true" || useEmulatorFlag === "1";
 
   if (!useEmulator) {
@@ -91,6 +166,8 @@ export function initializeIssuePersistence(app: FirebaseApp): FirestorePersisten
       port: null,
       message:
         "Production Firestore writes are disabled for GATE 4.1. Set VITE_USE_FIRESTORE_EMULATOR=true and run the local emulator.",
+      mode,
+      authUid: null,
     };
     return status;
   }
@@ -103,6 +180,8 @@ export function initializeIssuePersistence(app: FirebaseApp): FirestorePersisten
       port: null,
       message:
         "Firestore emulator connection is allowed only on localhost for GATE 4.1.",
+      mode,
+      authUid: null,
     };
     return status;
   }
@@ -115,7 +194,6 @@ export function initializeIssuePersistence(app: FirebaseApp): FirestorePersisten
     connectFirestoreEmulator(firestore, host, port);
     emulatorConnected = true;
   } catch (err) {
-    // connectFirestoreEmulator throws if called twice (HMR); treat as connected.
     const message = err instanceof Error ? err.message : String(err);
     if (!/already been (called|started)|has already been/i.test(message)) {
       status = {
@@ -126,6 +204,8 @@ export function initializeIssuePersistence(app: FirebaseApp): FirestorePersisten
         message: redactSensitive(
           `Failed to connect Firestore emulator at ${host}:${port}. ${message}`,
         ),
+        mode,
+        authUid: null,
       };
       return status;
     }
@@ -138,43 +218,210 @@ export function initializeIssuePersistence(app: FirebaseApp): FirestorePersisten
     usingEmulator: true,
     host,
     port,
-    message: `Connected to Firestore emulator at ${host}:${port}. Development-only; do not deploy rules.`,
+    message: `Connected to Firestore emulator at ${host}:${port} (legacy flat issues/). Development-only; do not deploy rules.`,
+    mode,
+    authUid: null,
+  };
+  return status;
+}
+
+function initializeVisitorPersistence(): FirestorePersistenceStatus {
+  mode = "visitor";
+
+  if (!isLocalhost()) {
+    status = {
+      ready: false,
+      usingEmulator: false,
+      host: null,
+      port: null,
+      message:
+        "Visitor-scoped persistence is allowed only on localhost with isolated Auth+Firestore emulators.",
+      mode,
+      authUid: null,
+    };
+    return status;
+  }
+
+  let endpoints;
+  try {
+    endpoints = initializeVisitorAuth();
+  } catch (err) {
+    status = {
+      ready: false,
+      usingEmulator: false,
+      host: null,
+      port: null,
+      message: err instanceof Error ? err.message : String(err),
+      mode,
+      authUid: null,
+    };
+    return status;
+  }
+
+  // Prefer endpoints already validated for visitor mode (never founder :8080).
+  const resolved = resolveVisitorEmulatorEndpoints({
+    VITE_FIRESTORE_EMULATOR_HOST: endpoints.firestoreHost,
+    VITE_FIRESTORE_EMULATOR_PORT: String(endpoints.firestorePort),
+    VITE_AUTH_EMULATOR_HOST: endpoints.authHost,
+    VITE_AUTH_EMULATOR_PORT: String(endpoints.authPort),
+    VITE_JUDGE_PROJECT_ID: endpoints.projectId,
+  });
+
+  const judgeApp = getJudgeFirebaseApp();
+  if (!judgeApp) {
+    status = {
+      ready: false,
+      usingEmulator: false,
+      host: resolved.firestoreHost,
+      port: resolved.firestorePort,
+      message: "GATE 4.8c: judge Firebase app missing after Auth init.",
+      mode,
+      authUid: null,
+    };
+    return status;
+  }
+  const firestore = getFirestore(judgeApp);
+
+  try {
+    connectFirestoreEmulator(
+      firestore,
+      resolved.firestoreHost,
+      resolved.firestorePort,
+    );
+    emulatorConnected = true;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (!/already been (called|started)|has already been/i.test(message)) {
+      status = {
+        ready: false,
+        usingEmulator: false,
+        host: resolved.firestoreHost,
+        port: resolved.firestorePort,
+        message: redactSensitive(
+          `Failed to connect visitor Firestore emulator at ${resolved.firestoreHost}:${resolved.firestorePort}. ${message}`,
+        ),
+        mode,
+        authUid: null,
+      };
+      return status;
+    }
+    emulatorConnected = true;
+  }
+
+  db = firestore;
+  status = {
+    ready: false, // Auth readiness required before reads/writes
+    usingEmulator: true,
+    host: resolved.firestoreHost,
+    port: resolved.firestorePort,
+    message: `Visitor Firestore emulator at ${resolved.firestoreHost}:${resolved.firestorePort}; waiting for Anonymous Auth…`,
+    mode,
+    authUid: null,
+  };
+  return status;
+}
+
+/**
+ * GATE 4.1 / 4.8c persistence bootstrap.
+ * Default remains legacy flat issues/ on the founder/dev emulator.
+ * Visitor mode requires VITE_PERSISTENCE_MODE=visitor and isolated judge emulators.
+ */
+export function initializeIssuePersistence(app: FirebaseApp): FirestorePersistenceStatus {
+  if (db) {
+    return status;
+  }
+
+  mode = resolvePersistenceMode();
+  if (mode === "visitor") {
+    return initializeVisitorPersistence();
+  }
+  return initializeLegacyPersistence(app);
+}
+
+/**
+ * Completes Anonymous Auth for visitor mode. Legacy mode is a no-op once initialized.
+ */
+export async function ensurePersistenceReady(): Promise<FirestorePersistenceStatus> {
+  if (mode !== "visitor") {
+    return status;
+  }
+  if (!db || !emulatorConnected) {
+    throw new Error(
+      status.message ||
+        "GATE 4.8c refused persistence: visitor Firestore emulator is not ready.",
+    );
+  }
+  const uid = await ensureAnonymousVisitor();
+  status = {
+    ...status,
+    ready: true,
+    authUid: uid,
+    message: `Visitor mode ready: Anonymous uid=${uid}; Firestore ${status.host}:${status.port}; paths visitors/{uid}/issues. Judge rules; never production.`,
   };
   return status;
 }
 
 export function getPersistenceStatus(): FirestorePersistenceStatus {
+  if (mode === "visitor") {
+    const authStatus = getVisitorAuthStatus();
+    return {
+      ...status,
+      ready: status.usingEmulator && authStatus.ready && Boolean(db),
+      authUid: authStatus.uid,
+      message: authStatus.ready ? status.message : authStatus.message,
+    };
+  }
   return status;
 }
 
+export function getPersistenceMode(): PersistenceMode {
+  return mode;
+}
+
 /**
- * Fail closed: GATE 4.4b writes are emulator-only.
- * Demo roles are not production authorization.
+ * Fail closed: emulator-only writes. Visitor mode also requires Auth readiness.
  */
 export function assertEmulatorWritesAllowed(): void {
   if (
     !db ||
     !emulatorConnected ||
-    !status.ready ||
     !status.usingEmulator ||
     !status.host ||
     !status.port
   ) {
     const detail = status.message || "Firestore emulator configuration is absent or uncertain.";
     throw new Error(
-      `GATE 4.4b refused write: ${detail} Emulator-only; production writes are disabled.`,
+      `GATE 4.8c refused write: ${detail} Emulator-only; production writes are disabled.`,
     );
+  }
+  if (mode === "visitor") {
+    const authStatus = getVisitorAuthStatus();
+    if (!authStatus.ready || !authStatus.uid) {
+      throw new Error(
+        `GATE 4.8c refused write: ${authStatus.message} Anonymous Auth is required; legacy flat writes are disabled in visitor mode.`,
+      );
+    }
   }
 }
 
-function requireEmulatorDb(): Firestore {
+async function requireReadyContext(): Promise<{
+  firestore: Firestore;
+  uid: string | null;
+}> {
+  if (mode === "visitor") {
+    await ensurePersistenceReady();
+  }
   assertEmulatorWritesAllowed();
   if (!db) {
     throw new Error(
-      "Firestore emulator is not ready. Start it with: npx firebase-tools emulators:start --only firestore",
+      "Firestore emulator is not ready. Start the configured local Auth/Firestore emulators.",
     );
   }
-  return db;
+  if (mode === "visitor") {
+    const uid = await ensureAnonymousVisitor();
+    return { firestore: db, uid };
+  }
+  return { firestore: db, uid: null };
 }
 
 export type PersistLifecycleTransitionResult =
@@ -192,16 +439,16 @@ function readOptionalStatus(value: unknown): IssueLifecycleStatus | null {
 }
 
 /**
- * GATE 4.4b — atomically persist a human lifecycle transition + audit event.
- * All reads occur before writes inside runTransaction.
- * Re-evaluates against the persisted issue via applyLifecycleTransition.
+ * Atomically persist a human lifecycle transition + audit event.
+ * Visitor mode: visitors/{uid}/issues + lastAuditEventId protocol.
  */
 export async function persistLifecycleTransition(
   request: PersistLifecycleRequest,
 ): Promise<PersistLifecycleTransitionResult> {
   let firestore: Firestore;
+  let uid: string | null;
   try {
-    firestore = requireEmulatorDb();
+    ({ firestore, uid } = await requireReadyContext());
   } catch (err) {
     return {
       ok: false,
@@ -209,16 +456,15 @@ export async function persistLifecycleTransition(
       error:
         err instanceof Error
           ? err.message
-          : "GATE 4.4b refused write: Firestore emulator is required.",
+          : "GATE 4.8c refused write: Firestore emulator is required.",
     };
   }
 
-  const issueRef = doc(firestore, ISSUES_COLLECTION, request.issueId);
-  const auditRef = doc(
+  const issueRef = issueDocRef(firestore, uid, request.issueId);
+  const auditRef = auditDocRef(
     firestore,
-    ISSUES_COLLECTION,
+    uid,
     request.issueId,
-    AUDIT_SUBCOLLECTION,
     request.clientRequestId.trim(),
   );
 
@@ -263,11 +509,11 @@ export async function persistLifecycleTransition(
         };
       }
 
-      // Writes only after all reads. Update approved lifecycle fields only.
       transaction.update(issueRef, {
         status: evaluation.issue.status,
         blocker: evaluation.issue.blocker,
         updatedAt: evaluation.issue.updatedAt,
+        lastAuditEventId: evaluation.auditEventId,
       });
       transaction.set(auditRef, {
         ...evaluation.audit,
@@ -302,16 +548,16 @@ export type PersistIssueMetadataResult =
   | Extract<PersistMetadataEvaluation, { ok: false }>;
 
 /**
- * GATE 4.7a — atomically persist human responsible/readiness edits + audit.
- * Does not change status, blocker, title, note, location, or AI provenance.
- * Setting readiness text never transitions to READY_TO_RESUME.
+ * Atomically persist human responsible/readiness edits + audit.
+ * Visitor mode speaks judge lastAuditEventId protocol.
  */
 export async function persistIssueMetadataUpdate(
   request: PersistMetadataRequest,
 ): Promise<PersistIssueMetadataResult> {
   let firestore: Firestore;
+  let uid: string | null;
   try {
-    firestore = requireEmulatorDb();
+    ({ firestore, uid } = await requireReadyContext());
   } catch (err) {
     return {
       ok: false,
@@ -319,16 +565,15 @@ export async function persistIssueMetadataUpdate(
       error:
         err instanceof Error
           ? err.message
-          : "GATE 4.7a refused write: Firestore emulator is required.",
+          : "GATE 4.8c refused write: Firestore emulator is required.",
     };
   }
 
-  const issueRef = doc(firestore, ISSUES_COLLECTION, request.issueId);
-  const auditRef = doc(
+  const issueRef = issueDocRef(firestore, uid, request.issueId);
+  const auditRef = auditDocRef(
     firestore,
-    ISSUES_COLLECTION,
+    uid,
     request.issueId,
-    AUDIT_SUBCOLLECTION,
     request.clientRequestId.trim(),
   );
 
@@ -388,11 +633,11 @@ export async function persistIssueMetadataUpdate(
         };
       }
 
-      // Writes only after all reads. Update approved metadata fields only.
       transaction.update(issueRef, {
         responsiblePerson: evaluation.issue.responsiblePerson,
         readinessCondition: evaluation.issue.readinessCondition,
         updatedAt: evaluation.issue.updatedAt,
+        lastAuditEventId: evaluation.auditEventId,
       });
       transaction.set(auditRef, {
         ...evaluation.audit,
@@ -416,23 +661,61 @@ export async function persistIssueMetadataUpdate(
   }
 }
 
+/**
+ * Persist a human-confirmed OPEN issue + issue_created audit.
+ * Visitor mode: atomic batch, audit id == clientSubmissionId (== issueId).
+ * Legacy: deterministic audit id for create (same protocol shape; open rules).
+ */
 export async function saveConfirmedOpenIssue(
   issue: ConfirmedOpenIssue,
   audit: IssueCreatedAuditEvent,
 ): Promise<ConfirmedOpenIssue> {
-  const firestore = requireEmulatorDb();
-  const issueRef = doc(firestore, ISSUES_COLLECTION, issue.id);
+  const { firestore, uid } = await requireReadyContext();
+  const issueRef = issueDocRef(firestore, uid, issue.id);
+  const auditEventId = issue.clientSubmissionId;
+  const auditRef = auditDocRef(firestore, uid, issue.id, auditEventId);
+
+  if (issue.clientSubmissionId !== issue.id) {
+    throw new Error(
+      "GATE 4.8c refused create: clientSubmissionId must equal issue id for the judge audit protocol.",
+    );
+  }
+  if (audit.clientSubmissionId !== issue.clientSubmissionId) {
+    throw new Error(
+      "GATE 4.8c refused create: audit.clientSubmissionId must match the issue.",
+    );
+  }
+  if (!issue.humanConfirmed || issue.status !== "OPEN") {
+    throw new Error(
+      "GATE 4.8c refused create: only human-confirmed OPEN issues may be persisted.",
+    );
+  }
 
   const existing = await getDoc(issueRef);
   if (existing.exists()) {
-    // Idempotent confirm: do not create a second record for the same proposal session.
     const data = existing.data() as ConfirmedOpenIssue;
     rememberLastIssueId(data.id);
     return data;
   }
 
-  await setDoc(issueRef, issue);
-  await addDoc(collection(issueRef, AUDIT_SUBCOLLECTION), audit);
+  const payload = {
+    ...issue,
+    lastAuditEventId: auditEventId,
+  };
+
+  if (mode === "visitor") {
+    const batch = writeBatch(firestore);
+    batch.set(issueRef, payload);
+    batch.set(auditRef, audit);
+    await batch.commit();
+  } else {
+    // Legacy founder emulator: still atomic create+audit (no random addDoc).
+    const batch = writeBatch(firestore);
+    batch.set(issueRef, payload);
+    batch.set(auditRef, audit);
+    await batch.commit();
+  }
+
   rememberLastIssueId(issue.id);
   return issue;
 }
@@ -440,8 +723,8 @@ export async function saveConfirmedOpenIssue(
 export async function loadOpenIssueById(
   id: string,
 ): Promise<ConfirmedOpenIssue | null> {
-  const firestore = requireEmulatorDb();
-  const snap = await getDoc(doc(firestore, ISSUES_COLLECTION, id));
+  const { firestore, uid } = await requireReadyContext();
+  const snap = await getDoc(issueDocRef(firestore, uid, id));
   if (!snap.exists()) {
     return null;
   }
@@ -449,15 +732,14 @@ export async function loadOpenIssueById(
 }
 
 /**
- * GATE 4.2 — read-only list of issues from the Firestore emulator.
- * Performs getDocs only; never writes.
+ * Read-only list of issues. Visitor mode lists ONLY the authenticated visitor.
  */
 export async function listStoredIssues(): Promise<{
   issues: StoredIssue[];
   skippedInvalid: number;
 }> {
-  const firestore = requireEmulatorDb();
-  const snap = await getDocs(collection(firestore, ISSUES_COLLECTION));
+  const { firestore, uid } = await requireReadyContext();
+  const snap = await getDocs(issuesCollectionRef(firestore, uid));
   const issues: StoredIssue[] = [];
   let skippedInvalid = 0;
 
@@ -476,12 +758,11 @@ export async function listStoredIssues(): Promise<{
   };
 }
 
-/** GATE 4.2/4.3 — read-only get of a normalized stored issue. */
 export async function loadStoredIssueById(
   id: string,
 ): Promise<StoredIssue | null> {
-  const firestore = requireEmulatorDb();
-  const snap = await getDoc(doc(firestore, ISSUES_COLLECTION, id));
+  const { firestore, uid } = await requireReadyContext();
+  const snap = await getDoc(issueDocRef(firestore, uid, id));
   if (!snap.exists()) {
     return null;
   }
@@ -489,17 +770,14 @@ export async function loadStoredIssueById(
 }
 
 /**
- * GATE 4.3 — read-only audit history for an issue.
- * Uses getDocs on issues/{id}/audit only; never writes.
+ * Read-only audit history. Never writes.
  */
 export async function listIssueAuditEvents(issueId: string): Promise<{
   events: StoredAuditEvent[];
   skippedInvalid: number;
 }> {
-  const firestore = requireEmulatorDb();
-  const snap = await getDocs(
-    collection(firestore, ISSUES_COLLECTION, issueId, AUDIT_SUBCOLLECTION),
-  );
+  const { firestore, uid } = await requireReadyContext();
+  const snap = await getDocs(auditCollectionRef(firestore, uid, issueId));
   const events: StoredAuditEvent[] = [];
   let skippedInvalid = 0;
 
@@ -546,7 +824,26 @@ export function formatPersistenceError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   const redacted = redactSensitive(message);
   if (/ECONNREFUSED|Failed to fetch|unavailable|404/i.test(redacted)) {
-    return `${redacted} — Start the local Firestore emulator (npx firebase-tools emulators:start --only firestore) and reload.`;
+    return `${redacted} — Start the configured local Firestore/Auth emulators and reload.`;
+  }
+  if (/permission|PERMISSION_DENIED/i.test(redacted)) {
+    return `${redacted} — Rejected by Firestore Security Rules (visitor isolation / audit protocol).`;
   }
   return redacted;
+}
+
+/** Test-only: reset module singletons between suites. */
+export function resetIssuePersistenceForTests(): void {
+  db = null;
+  emulatorConnected = false;
+  mode = "legacy";
+  status = {
+    ready: false,
+    usingEmulator: false,
+    host: null,
+    port: null,
+    message: "Firestore not initialized.",
+    mode: "legacy",
+    authUid: null,
+  };
 }

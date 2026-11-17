@@ -53,6 +53,22 @@ export function loadSpikeConfig(): SpikeConfig {
 }
 
 export function isLocalhost(): boolean {
-  const host = window.location.hostname;
-  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  if (typeof window !== "undefined" && window.location?.hostname) {
+    const host = window.location.hostname;
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  }
+  // Node / Vitest: only treat as local when an emulator harness is explicitly configured.
+  const emulatorHost =
+    (typeof process !== "undefined" && process.env.FIRESTORE_EMULATOR_HOST) ||
+    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FIRESTORE_EMULATOR_HOST) ||
+    "";
+  const mode =
+    (typeof import.meta !== "undefined" && import.meta.env?.VITE_PERSISTENCE_MODE) ||
+    (typeof process !== "undefined" && process.env.VITE_PERSISTENCE_MODE) ||
+    "";
+  return (
+    String(emulatorHost).length > 0 ||
+    mode === "visitor" ||
+    mode === "judge"
+  );
 }

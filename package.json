@@ -11,8 +11,10 @@
     "test": "vitest run",
     "test:integration": "node scripts/run-emulator-integration.mjs",
     "test:rules": "node scripts/run-rules-tests.mjs",
+    "test:judge-integration": "node scripts/run-judge-integration.mjs",
     "emulators:firestore": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.json",
-    "emulators:firestore:test": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.test.json --project fieldproof-hybrid-test"
+    "emulators:firestore:test": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.test.json --project fieldproof-hybrid-test",
+    "emulators:judge": "npx firebase-tools emulators:start --only auth,firestore --config firebase.emulator.judge-integration.json --project demo-fieldproof-judge-integration"
   },
   "dependencies": {
     "firebase": "^12.5.0"

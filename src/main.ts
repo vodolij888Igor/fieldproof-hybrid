@@ -3,6 +3,7 @@ import { getMissingConfigKeys, isLocalhost } from "./config";
 import {
   InferenceMode,
   SDK_VERSION,
+  ensureFirebasePersistenceReady,
   initializeFirebaseServices,
 } from "./firebase";
 import {
@@ -271,27 +272,42 @@ function bootstrap(): void {
     return;
   }
 
-  try {
-    const { config } = initializeFirebaseServices();
-    firebaseReady = true;
-    showConfigOk(config.firebase.projectId);
-    setBusy(false);
-    writeResults(
-      "Ready. Product workspaces: Capture Issue and Issue Board. Hybrid SDK Diagnostics A–K available when expanded. No automatic inference.",
-    );
-    initializeProductShell();
-    initializeGate41Ui();
-    initializeGate42Ui();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (configStatusEl) {
-      configStatusEl.classList.add("error");
-      configStatusEl.innerHTML = `<p><strong>Initialization failed</strong></p><p>${message}</p>`;
+  void (async () => {
+    try {
+      const { config, persistence } = initializeFirebaseServices();
+      try {
+        await ensureFirebasePersistenceReady();
+      } catch (persistErr) {
+        const persistMessage =
+          persistErr instanceof Error ? persistErr.message : String(persistErr);
+        // Visitor mode fails closed; legacy mode is already ready after sync init.
+        if (persistence.mode === "visitor") {
+          throw new Error(persistMessage);
+        }
+      }
+      firebaseReady = true;
+      showConfigOk(config.firebase.projectId);
+      setBusy(false);
+      const persistNote =
+        persistence.mode === "visitor"
+          ? " Persistence: visitor-scoped judge emulators (Anonymous Auth)."
+          : " Persistence: legacy Firestore emulator (flat issues/).";
+      writeResults(
+        `Ready. Product workspaces: Capture Issue and Issue Board.${persistNote} Hybrid SDK Diagnostics A–K available when expanded. No automatic inference.`,
+      );
+      initializeProductShell();
+      initializeGate41Ui();
+      initializeGate42Ui();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (configStatusEl) {
+        configStatusEl.classList.add("error");
+        configStatusEl.innerHTML = `<p><strong>Initialization failed</strong></p><p>${message}</p>`;
+      }
+      writeResults(`Initialization failed: ${message}`);
+      setBusy(true);
     }
-    writeResults(`Initialization failed: ${message}`);
-    setBusy(true);
-    return;
-  }
+  })();
 
   btnInit?.addEventListener("click", () => {
     void onInitDeviceModel();
