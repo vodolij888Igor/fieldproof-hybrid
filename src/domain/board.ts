@@ -44,6 +44,23 @@ export interface StoredIssue {
   syntheticFixtureId: string | null;
   userImageFileName: string | null;
   userImageMimeType: string | null;
+  /**
+   * GATE 5.4C durable Storage evidence. Missing on historical docs → treat as not stored.
+   * Never invent a ready photo when absent.
+   */
+  photoEvidenceStatus:
+    | "absent"
+    | "pending"
+    | "ready"
+    | "upload_failed"
+    | "ref_write_failed"
+    | "legacy_unavailable"
+    | null;
+  photoStoragePath: string | null;
+  photoContentType: string | null;
+  photoByteLength: number | null;
+  photoUploadedAt: string | null;
+  photoBoundIssueId: string | null;
   aiSuggestedLocation: string | null;
   clientSubmissionId: string | null;
   /**
@@ -180,10 +197,44 @@ export function normalizeStoredIssue(
     imageProvenance: readImageProvenance(raw),
     userImageFileName: readOptionalString(raw.userImageFileName),
     userImageMimeType: readOptionalString(raw.userImageMimeType),
+    ...readPhotoEvidenceFields(raw),
     aiSuggestedLocation: readOptionalString(raw.aiSuggestedLocation),
     clientSubmissionId: readOptionalString(raw.clientSubmissionId),
     responsiblePerson: readOptionalString(raw.responsiblePerson),
     readinessCondition: readOptionalString(raw.readinessCondition),
+  };
+}
+
+function readPhotoEvidenceFields(raw: Record<string, unknown>): {
+  photoEvidenceStatus: StoredIssue["photoEvidenceStatus"];
+  photoStoragePath: string | null;
+  photoContentType: string | null;
+  photoByteLength: number | null;
+  photoUploadedAt: string | null;
+  photoBoundIssueId: string | null;
+} {
+  const statusRaw = raw.photoEvidenceStatus;
+  const status =
+    statusRaw === "absent" ||
+    statusRaw === "pending" ||
+    statusRaw === "ready" ||
+    statusRaw === "upload_failed" ||
+    statusRaw === "ref_write_failed" ||
+    statusRaw === "legacy_unavailable"
+      ? statusRaw
+      : null;
+  const byteRaw = raw.photoByteLength;
+  const photoByteLength =
+    typeof byteRaw === "number" && Number.isFinite(byteRaw) && byteRaw > 0
+      ? Math.floor(byteRaw)
+      : null;
+  return {
+    photoEvidenceStatus: status,
+    photoStoragePath: readOptionalString(raw.photoStoragePath),
+    photoContentType: readOptionalString(raw.photoContentType),
+    photoByteLength,
+    photoUploadedAt: readOptionalString(raw.photoUploadedAt),
+    photoBoundIssueId: readOptionalString(raw.photoBoundIssueId),
   };
 }
 

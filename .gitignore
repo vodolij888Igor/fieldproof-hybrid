@@ -28,3 +28,10 @@ Thumbs.db
 .emulator-test-snapshots/
 .firebase-test-export/
 firebase-export-*/
+
+# Local QA screenshots / browser profiles (never commit)
+.qa-screenshots/
+design-preview/
+
+# Unapproved design mockups / large local references (never commit unless founder-approved)
+scripts/design-references/

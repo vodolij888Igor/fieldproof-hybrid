@@ -26,6 +26,12 @@ const baseIssue: StoredIssue = {
   syntheticFixtureId: null,
   userImageFileName: null,
   userImageMimeType: null,
+    photoEvidenceStatus: "absent",
+    photoStoragePath: null,
+    photoContentType: null,
+    photoByteLength: null,
+    photoUploadedAt: null,
+    photoBoundIssueId: null,
   aiSuggestedLocation: null,
   clientSubmissionId: "issue-1",
   responsiblePerson: null,
@@ -41,8 +47,8 @@ describe("display helpers", () => {
   });
 
   it("formats boolean flags without inventing values", () => {
-    expect(displayBooleanFlag(true)).toBe("true");
-    expect(displayBooleanFlag(false)).toBe("false");
+    expect(displayBooleanFlag(true)).toBe("Yes");
+    expect(displayBooleanFlag(false)).toBe("No");
     expect(displayBooleanFlag(null)).toBe("Not specified");
   });
 });

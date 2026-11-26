@@ -1,7 +1,6 @@
 import {
   DEFAULT_BOARD_FILTERS,
   ISSUE_STATUSES,
-  UNRESOLVED_STATUSES,
   collectResponsibleOptions,
   displayResponsiblePerson,
   filterStoredIssues,
@@ -20,6 +19,19 @@ import {
   listAllowedTransitionsForDemoRole,
   type DemoActorRole,
 } from "./domain/lifecycle";
+import type { FixtureId } from "./domain/issue";
+import {
+  isKnownFixtureId,
+  tryScenarioIdFromFixtureId,
+} from "./domain/scenarios";
+import { getFixturePreviewDataUrl } from "./fixtures";
+import { loadUserPhotoEvidenceUrl } from "./photo-evidence-ui";
+
+/** Approved sample illustrations for board cards (synthetic fixtures only). */
+const APPROVED_BOARD_THUMBS: Record<string, string> = {
+  "area-inaccessible": "/approved-home/recent-scaffold-photo.png",
+  "missing-pipe-coupling": "/approved-home/recent-pipe-photo.png",
+};
 import {
   formatPersistenceError,
   getPersistenceStatus,
@@ -29,11 +41,17 @@ import {
   persistIssueMetadataUpdate,
   persistLifecycleTransition,
 } from "./issue-persistence";
+import {
+  FIRESTORE_UNAVAILABLE_USER_MESSAGE,
+  classifyFirestoreListLoad,
+} from "./domain/firestore-load-honesty";
 import { showWorkspace } from "./shell";
 
 const ISSUES_CHANGED_EVENT = "fieldproof:issues-changed";
 /** Sync Capture "Last saved issue" panel after lifecycle writes (no circular import). */
 export const SAVED_ISSUE_SYNC_EVENT = "fieldproof:saved-issue-sync";
+
+type DetailTabId = "overview" | "lifecycle" | "audit";
 
 type Gate42Elements = {
   statusEl: HTMLElement;
@@ -41,9 +59,22 @@ type Gate42Elements = {
   statusFilter: HTMLSelectElement;
   blockerFilter: HTMLSelectElement;
   responsibleFilter: HTMLSelectElement;
+  issueCountEl: HTMLElement;
   listEl: HTMLElement;
   emptyEl: HTMLElement;
   detailEl: HTMLElement;
+  detailTitleEl: HTMLElement;
+  detailSummaryEl: HTMLElement;
+  detailStatusPill: HTMLElement;
+  detailBlockerChip: HTMLElement;
+  detailLocationEl: HTMLElement;
+  detailOwnerEl: HTMLElement;
+  detailEvidence: HTMLElement;
+  detailEvidenceImg: HTMLImageElement;
+  detailEvidenceBadge: HTMLElement;
+  detailEvidenceCaption: HTMLElement;
+  detailAiReview: HTMLElement;
+  detailNextAction: HTMLElement;
   detailStatusEl: HTMLElement;
   detailFields: HTMLElement;
   auditList: HTMLElement;
@@ -127,7 +158,7 @@ function populateResponsibleFilterOptions(issues: StoredIssue[]): void {
     els!.responsibleFilter.append(option);
   };
 
-  addOption("ALL", "All responsible");
+  addOption("ALL", "Anyone");
   addOption("UNASSIGNED", "Unassigned");
   for (const name of names) {
     addOption(name, name);
@@ -289,6 +320,151 @@ function syncDetailPlaceholder(): void {
   placeholder.hidden = !els.detailEl.hidden;
 }
 
+function setDetailTab(tab: DetailTabId): void {
+  document.querySelectorAll<HTMLButtonElement>(".detail-tab").forEach((btn) => {
+    const active = btn.dataset.detailTab === tab;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  document.querySelectorAll<HTMLElement>(".detail-tab-panel").forEach((panel) => {
+    panel.hidden = panel.dataset.detailPanel !== tab;
+  });
+}
+
+function showUnavailableEvidence(caption: string): void {
+  if (!els) {
+    return;
+  }
+  els.detailEvidence.hidden = false;
+  els.detailEvidenceBadge.hidden = true;
+  els.detailEvidenceImg.removeAttribute("src");
+  els.detailEvidenceImg.alt = "";
+  els.detailEvidenceImg.style.cursor = "default";
+  els.detailEvidenceImg.onclick = null;
+  els.detailEvidenceCaption.textContent = caption;
+  els.detailEvidence.classList.add("detail-evidence-unavailable");
+}
+
+function syncDetailEvidence(issue: StoredIssue | null): void {
+  if (!els) {
+    return;
+  }
+  els.detailEvidence.classList.remove("detail-evidence-unavailable");
+  if (!issue) {
+    els.detailEvidence.hidden = true;
+    els.detailEvidenceBadge.hidden = true;
+    els.detailEvidenceImg.removeAttribute("src");
+    els.detailEvidenceCaption.textContent = "";
+    els.detailAiReview.hidden = true;
+    els.detailNextAction.textContent = "—";
+    return;
+  }
+
+  els.detailAiReview.hidden = false;
+  els.detailNextAction.textContent =
+    issue.suggestedNextAction?.trim() || "Not specified";
+
+  if (issue.syntheticFixtureId && isKnownFixtureId(issue.syntheticFixtureId)) {
+    const fixtureId = issue.syntheticFixtureId as FixtureId;
+    void getFixturePreviewDataUrl(fixtureId)
+      .then((dataUrl) => {
+        if (!els || selectedId !== issue.id) {
+          return;
+        }
+        els.detailEvidence.hidden = false;
+        els.detailEvidenceBadge.hidden = false;
+        els.detailEvidenceBadge.textContent = "Example photo";
+        els.detailEvidenceImg.src = dataUrl;
+        els.detailEvidenceImg.alt = `Example photo for ${issue.title}`;
+        els.detailEvidenceCaption.textContent =
+          "Example photo for this practice case — not a worker upload or original field evidence.";
+        els.detailEvidenceImg.style.cursor = "zoom-in";
+        els.detailEvidenceImg.onclick = () => {
+          openDemoLightbox({
+            src: dataUrl,
+            title: issue.title,
+            caption:
+              "Example photo for this practice case. Not a worker upload or original field evidence.",
+          });
+        };
+      })
+      .catch(() => {
+        if (!els || selectedId !== issue.id) {
+          return;
+        }
+        showUnavailableEvidence(
+          "Example photo preview unavailable for this case.",
+        );
+      });
+    return;
+  }
+
+  if (issue.imageProvenance === "user_upload") {
+    void loadUserPhotoEvidenceUrl(issue).then((result) => {
+      if (!els || selectedId !== issue.id) {
+        return;
+      }
+      if (result.ok) {
+        els.detailEvidence.hidden = false;
+        els.detailEvidenceBadge.hidden = false;
+        els.detailEvidenceBadge.textContent = "Worker photo";
+        els.detailEvidenceImg.src = result.url;
+        els.detailEvidenceImg.alt = `Worker photo for ${issue.title}`;
+        els.detailEvidenceCaption.textContent =
+          `Stored worker photo for this issue (${issue.userImageFileName || "upload"}). Bound to issue ${issue.id}.`;
+        els.detailEvidenceImg.style.cursor = "zoom-in";
+        els.detailEvidenceImg.onclick = () => {
+          openDemoLightbox({
+            src: result.url,
+            title: issue.title,
+            caption: "Worker photo evidence from Firebase Storage for this issue only.",
+          });
+        };
+        return;
+      }
+      showUnavailableEvidence(result.caption);
+    });
+    return;
+  }
+
+  showUnavailableEvidence("No image preview is available for this issue.");
+}
+
+function syncDetailSummary(issue: StoredIssue | null): void {
+  if (!els) {
+    return;
+  }
+  if (!issue) {
+    els.detailTitleEl.textContent = "Record & lifecycle";
+    els.detailSummaryEl.hidden = true;
+    els.detailStatusPill.textContent = "";
+    delete els.detailStatusPill.dataset.status;
+    els.detailBlockerChip.textContent = "";
+    delete els.detailBlockerChip.dataset.blocker;
+    els.detailLocationEl.textContent = "";
+    els.detailOwnerEl.textContent = "";
+    syncDetailEvidence(null);
+    return;
+  }
+  els.detailTitleEl.textContent = issue.title;
+  els.detailSummaryEl.hidden = false;
+  els.detailStatusPill.textContent = issue.status;
+  els.detailStatusPill.dataset.status = issue.status;
+  els.detailBlockerChip.textContent = issue.blocker ? "Blocker" : "Non-blocker";
+  els.detailBlockerChip.dataset.blocker = issue.blocker ? "true" : "false";
+  els.detailLocationEl.textContent = issue.locationLabel || "Unknown";
+  els.detailOwnerEl.textContent = displayResponsiblePerson(issue);
+  syncDetailEvidence(issue);
+}
+
+function updateIssueCount(filteredCount: number): void {
+  if (!els) {
+    return;
+  }
+  els.issueCountEl.textContent =
+    filteredCount === 1 ? "1 issue" : `${filteredCount} issues`;
+}
+
 function clearDetailPanel(): void {
   if (!els) {
     return;
@@ -297,6 +473,7 @@ function clearDetailPanel(): void {
   els.detailFields.replaceChildren();
   els.auditList.replaceChildren();
   selectedIssue = null;
+  syncDetailSummary(null);
   syncTransitionForm(null);
   syncMetadataForm(null);
   setDetailStatus("", "info");
@@ -357,18 +534,23 @@ function renderAuditHistory(
   for (const [index, event] of events.entries()) {
     const article = document.createElement("article");
     article.className = "audit-event-card";
+    const fields = auditEventFields(event);
+    const typeField = fields.find((field) => field.label === "Type");
+    const atField = fields.find((field) => field.label === "At");
     const heading = document.createElement("h5");
     heading.className = "audit-event-title";
-    const typeLabel =
-      event.type && event.type.trim().length > 0 ? event.type : "Unknown type";
-    const atLabel =
-      event.at && event.at.trim().length > 0 ? event.at : "Unknown time";
-    heading.textContent = `${index + 1}. ${typeLabel} · ${atLabel}`;
-    article.append(heading);
+    heading.textContent = `${index + 1}. ${typeField?.value ?? "Unknown type"}`;
+    const timeEl = document.createElement("p");
+    timeEl.className = "audit-event-time";
+    timeEl.textContent = atField?.value ?? "Unknown time";
+    article.append(heading, timeEl);
 
     const dl = document.createElement("dl");
     dl.className = "detail-field-list audit-field-list";
-    for (const field of auditEventFields(event)) {
+    for (const field of fields) {
+      if (field.label === "Type" || field.label === "At") {
+        continue;
+      }
       const dt = document.createElement("dt");
       dt.textContent = field.label;
       const dd = document.createElement("dd");
@@ -398,6 +580,7 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
   const token = ++detailLoadToken;
   els.detailEl.hidden = false;
   syncDetailPlaceholder();
+  setDetailTab("overview");
   renderDetailFields(null, "Loading issue detail from Firestore…");
   els.auditList.replaceChildren();
   const auditLoading = document.createElement("p");
@@ -405,12 +588,13 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
   auditLoading.textContent = "Loading audit history…";
   els.auditList.append(auditLoading);
   selectedIssue = null;
+  syncDetailSummary(null);
   syncTransitionForm(null);
   syncMetadataForm(null);
   setDetailStatus("Reading issue + audit (getDoc / getDocs).", "info");
   setMetadataStatus("", "info");
-  // Keep the judge on the Issue Board workspace when opening a record.
-  showWorkspace("board");
+  // Detail loads must not steal navigation from Home/Capture on startup refresh.
+  // Explicit board navigation is handled by openIssueOnBoard / nav clicks.
 
   try {
     const issue = await loadStoredIssueById(issueId);
@@ -424,6 +608,7 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
       );
       els.auditList.replaceChildren();
       selectedIssue = null;
+      syncDetailSummary(null);
       syncTransitionForm(null);
       syncMetadataForm(null);
       setDetailStatus("Issue missing in Firestore.", "error");
@@ -432,6 +617,7 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
     }
 
     selectedIssue = issue;
+    syncDetailSummary(issue);
     renderDetailFields(issueDetailFields(issue));
     syncTransitionForm(issue);
     syncMetadataForm(issue);
@@ -478,11 +664,46 @@ async function loadAndRenderDetail(issueId: string): Promise<void> {
   }
 }
 
+function openDemoLightbox(opts: {
+  src: string;
+  title: string;
+  caption: string;
+}): void {
+  const root = document.getElementById("demo-lightbox");
+  const img = document.getElementById("demo-lightbox-img") as HTMLImageElement | null;
+  const titleEl = document.getElementById("demo-lightbox-title");
+  const captionEl = document.getElementById("demo-lightbox-caption");
+  const closeBtn = document.getElementById("demo-lightbox-close");
+  if (!root || !img || !titleEl || !captionEl) {
+    return;
+  }
+  img.src = opts.src;
+  img.alt = `Synthetic demo preview: ${opts.title}`;
+  titleEl.textContent = opts.title;
+  captionEl.textContent = opts.caption;
+  root.hidden = false;
+  closeBtn?.focus();
+}
+
+function closeDemoLightbox(): void {
+  const root = document.getElementById("demo-lightbox");
+  const img = document.getElementById("demo-lightbox-img") as HTMLImageElement | null;
+  if (!root) {
+    return;
+  }
+  root.hidden = true;
+  if (img) {
+    img.removeAttribute("src");
+    img.alt = "";
+  }
+}
+
 function renderBoardList(filtered: StoredIssue[]): void {
   if (!els) {
     return;
   }
   els.listEl.replaceChildren();
+  updateIssueCount(filtered.length);
 
   if (filtered.length === 0) {
     els.emptyEl.hidden = false;
@@ -498,8 +719,8 @@ function renderBoardList(filtered: StoredIssue[]): void {
     } else {
       els.emptyEl.textContent =
         allIssues.length === 0
-          ? "No issues in Firestore yet. Confirm and Save one from Capture Issue first."
-          : "No issues match the current filters.";
+          ? "No open issues yet. Capture a problem with a photo to get started."
+          : "No issues match these filters. Try Status: Unresolved or All.";
     }
     return;
   }
@@ -507,50 +728,209 @@ function renderBoardList(filtered: StoredIssue[]): void {
   els.emptyEl.hidden = true;
 
   for (const issue of filtered) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "issue-card";
+    const card = document.createElement("article");
+    card.className = "issue-card";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
     if (issue.id === selectedId) {
-      button.classList.add("selected");
+      card.classList.add("selected");
     }
-    button.setAttribute("data-issue-id", issue.id);
-    button.setAttribute(
+    card.setAttribute("data-issue-id", issue.id);
+    card.setAttribute(
       "aria-label",
       `${issue.title}, status ${issue.status}, location ${issue.locationLabel}`,
     );
 
+    const thumb = document.createElement("button");
+    thumb.type = "button";
+    thumb.className = "issue-card-thumb";
+    const hasSyntheticPreview =
+      Boolean(issue.syntheticFixtureId) &&
+      isKnownFixtureId(issue.syntheticFixtureId);
+    const hasStoredUserPhoto =
+      issue.imageProvenance === "user_upload" &&
+      issue.photoEvidenceStatus === "ready" &&
+      Boolean(issue.photoStoragePath) &&
+      issue.photoBoundIssueId === issue.id;
+    const isUserUploadWithoutBytes =
+      issue.imageProvenance === "user_upload" && !hasStoredUserPhoto;
+    thumb.setAttribute(
+      "aria-label",
+      hasSyntheticPreview
+        ? `Open synthetic demo preview for ${issue.title}`
+        : hasStoredUserPhoto
+          ? `Open worker photo for ${issue.title}`
+          : isUserUploadWithoutBytes
+            ? `Original photo unavailable for ${issue.title}`
+            : `No preview image for ${issue.title}`,
+    );
+    const placeholder = document.createElement("div");
+    placeholder.className = "issue-card-thumb-placeholder";
+    placeholder.textContent = isUserUploadWithoutBytes
+      ? "Photo not stored"
+      : "No preview";
+    thumb.append(placeholder);
+    if (!hasSyntheticPreview && !hasStoredUserPhoto) {
+      thumb.disabled = true;
+      if (isUserUploadWithoutBytes) {
+        thumb.classList.add("issue-card-thumb-unavailable");
+      }
+    }
+
+    const content = document.createElement("div");
+    content.className = "issue-card-content";
+
     const top = document.createElement("div");
     top.className = "issue-card-top";
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "issue-card-title-wrap";
     const titleEl = document.createElement("span");
     titleEl.className = "issue-card-title";
     titleEl.textContent = issue.title;
+    titleWrap.append(titleEl);
+    // Keep cards clean for field scanning — example-photo disclosure lives in
+    // detail caption / provenance metadata, not as an intrusive card badge.
     const statusPill = document.createElement("span");
     statusPill.className = "issue-status-pill";
     statusPill.dataset.status = issue.status;
     statusPill.textContent = issue.status;
-    top.append(titleEl, statusPill);
+    top.append(titleWrap, statusPill);
 
+    const flags = document.createElement("div");
+    flags.className = "issue-card-flags";
     const blockerChip = document.createElement("span");
     blockerChip.className = "blocker-chip";
     blockerChip.dataset.blocker = issue.blocker ? "true" : "false";
     blockerChip.textContent = issue.blocker ? "Blocker" : "Non-blocker";
+    flags.append(blockerChip);
 
-    const metaLocation = document.createElement("span");
-    metaLocation.className = "issue-card-meta";
-    metaLocation.textContent = `Location: ${issue.locationLabel} · Owner: ${displayResponsiblePerson(issue)}`;
-    const metaNext = document.createElement("span");
-    metaNext.className = "issue-card-meta";
-    metaNext.textContent = `Next: ${issue.suggestedNextAction}`;
-    const metaCreated = document.createElement("span");
-    metaCreated.className = "issue-card-meta";
-    metaCreated.textContent = `Created: ${issue.createdAt}`;
-    button.append(top, blockerChip, metaLocation, metaNext, metaCreated);
-    button.addEventListener("click", () => {
+    const metaGrid = document.createElement("div");
+    metaGrid.className = "issue-meta-grid";
+    const appendMetaRow = (label: string, value: string, iconPath: string) => {
+      const row = document.createElement("div");
+      row.className = "issue-meta-row";
+      const ico = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      ico.setAttribute("viewBox", "0 0 24 24");
+      ico.setAttribute("class", "issue-meta-ico");
+      ico.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", iconPath);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "1.8");
+      ico.append(path);
+      const labelEl = document.createElement("span");
+      labelEl.className = "issue-meta-label";
+      labelEl.textContent = label;
+      const valueEl = document.createElement("span");
+      valueEl.className = "issue-meta-value";
+      valueEl.textContent = value;
+      row.append(ico, labelEl, valueEl);
+      metaGrid.append(row);
+    };
+    appendMetaRow(
+      "Location",
+      issue.locationLabel || "Unknown",
+      "M12 21s6-4.4 6-10a6 6 0 1 0-12 0c0 5.6 6 10 6 10z",
+    );
+    appendMetaRow(
+      "Responsible",
+      displayResponsiblePerson(issue),
+      "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+    );
+    appendMetaRow(
+      "Next action",
+      issue.suggestedNextAction || "Not specified",
+      "M4 7h16M4 12h10M4 17h7",
+    );
+    appendMetaRow(
+      "Created",
+      (() => {
+        const parsed = Date.parse(issue.createdAt);
+        return Number.isNaN(parsed)
+          ? issue.createdAt
+          : new Date(parsed).toLocaleString("en-US", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            });
+      })(),
+      "M8 3v3M16 3v3M5 9h14M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z",
+    );
+    content.append(top, flags, metaGrid);
+    card.append(thumb, content);
+    const selectCard = () => {
       selectedId = issue.id;
       renderBoardList(filterStoredIssues(allIssues, filters));
       void loadAndRenderDetail(issue.id);
+    };
+    card.addEventListener("click", selectCard);
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectCard();
+      }
     });
-    els.listEl.append(button);
+    els.listEl.append(card);
+
+    // Load preview only after the card is connected. Sync approved-path
+    // apply used to run while !card.isConnected and silently skipped.
+    if (hasSyntheticPreview) {
+      const fixtureId = issue.syntheticFixtureId as FixtureId;
+      const scenarioId = tryScenarioIdFromFixtureId(fixtureId);
+      const approvedSrc =
+        scenarioId != null ? APPROVED_BOARD_THUMBS[scenarioId] : undefined;
+      const applyPreview = (src: string) => {
+        if (!card.isConnected || !thumb.isConnected) {
+          return;
+        }
+        const img = document.createElement("img");
+        img.alt = `Sample illustration for ${issue.title}`;
+        img.src = src;
+        thumb.replaceChildren(img);
+        thumb.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openDemoLightbox({
+            src,
+            title: issue.title,
+            caption:
+              "Synthetic sample illustration for this practice case. Not a worker upload or original field evidence.",
+          });
+        });
+      };
+      if (approvedSrc) {
+        applyPreview(approvedSrc);
+      } else {
+        void getFixturePreviewDataUrl(fixtureId)
+          .then((dataUrl) => applyPreview(dataUrl))
+          .catch(() => {
+            // Keep neutral placeholder when fixture preview cannot be generated.
+          });
+      }
+    } else if (hasStoredUserPhoto) {
+      void loadUserPhotoEvidenceUrl(issue).then((result) => {
+        if (!card.isConnected || !thumb.isConnected || !result.ok) {
+          if (!result.ok && card.isConnected && thumb.isConnected) {
+            placeholder.textContent = result.placeholder;
+            thumb.classList.add("issue-card-thumb-unavailable");
+            thumb.disabled = true;
+          }
+          return;
+        }
+        const img = document.createElement("img");
+        img.alt = `Worker photo for ${issue.title}`;
+        img.src = result.url;
+        thumb.disabled = false;
+        thumb.replaceChildren(img);
+        thumb.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openDemoLightbox({
+            src: result.url,
+            title: issue.title,
+            caption: `Worker photo evidence for issue ${issue.id} only.`,
+          });
+        });
+      });
+    }
   }
 }
 
@@ -613,14 +993,26 @@ export async function refreshIssueBoard(
 
   try {
     const { issues, skippedInvalid } = await listStoredIssues();
-    allIssues = issues;
-    populateResponsibleFilterOptions(issues);
+    const outcome = classifyFirestoreListLoad({ ok: true, issues });
+    if (outcome.kind === "unavailable") {
+      throw new Error(outcome.message);
+    }
+    allIssues = outcome.kind === "ok_empty" ? [] : outcome.issues;
+    populateResponsibleFilterOptions(allIssues);
     applyFiltersAndRender();
+
+    const filtered = filterStoredIssues(allIssues, currentFiltersFromUi());
+    // Read-only convenience: if issues exist and none selected, open the first for detail viewing.
+    // Never creates/edits/saves records.
+    if (!selectedId && filtered.length > 0) {
+      selectedId = filtered[0].id;
+      renderBoardList(filtered);
+    }
 
     const parts = [
       reason === "manual" ? "Manual refresh OK" : "Board loaded",
-      `${issues.length} issue(s)`,
-      `showing ${filterStoredIssues(issues, currentFiltersFromUi()).length} after filters`,
+      `${allIssues.length} issue(s)`,
+      `showing ${filtered.length} after filters`,
     ];
     if (skippedInvalid > 0) {
       parts.push(`${skippedInvalid} invalid doc(s) skipped`);
@@ -632,11 +1024,24 @@ export async function refreshIssueBoard(
       void loadAndRenderDetail(selectedId);
     }
   } catch (err) {
+    // GATE 5.4C-R2: failed read ≠ empty collection.
     allIssues = [];
     selectedId = null;
     renderBoardList([]);
     clearDetailPanel();
-    setBoardStatus(formatPersistenceError(err), "error");
+    const unavailable = classifyFirestoreListLoad({ ok: false });
+    const userMessage =
+      unavailable.kind === "unavailable"
+        ? unavailable.message
+        : FIRESTORE_UNAVAILABLE_USER_MESSAGE;
+    if (els) {
+      els.emptyEl.hidden = false;
+      els.emptyEl.textContent = userMessage;
+    }
+    setBoardStatus(
+      `${userMessage} (${formatPersistenceError(err)})`,
+      "error",
+    );
   } finally {
     busy = false;
     if (els) {
@@ -656,8 +1061,8 @@ function populateStatusFilter(): void {
     option.textContent = label;
     els!.statusFilter.append(option);
   };
-  add("ALL_UNRESOLVED", `Unresolved (${UNRESOLVED_STATUSES.join(", ")})`);
-  add("ALL", "All statuses (includes VERIFIED_CLOSED)");
+  add("ALL_UNRESOLVED", "Unresolved");
+  add("ALL", "All statuses");
   for (const status of ISSUE_STATUSES) {
     add(status, status);
   }
@@ -815,10 +1220,23 @@ export function initializeGate42Ui(): void {
     statusFilter: $("gate42-filter-status") as HTMLSelectElement,
     blockerFilter: $("gate42-filter-blocker") as HTMLSelectElement,
     responsibleFilter: $("gate42-filter-responsible") as HTMLSelectElement,
+    issueCountEl: $("gate42-issue-count"),
     listEl: $("gate42-list"),
     emptyEl: $("gate42-empty"),
     detailEl: $("gate42-detail"),
     detailStatusEl: $("gate42-detail-status"),
+    detailTitleEl: $("gate42-detail-title"),
+    detailSummaryEl: $("gate42-detail-summary"),
+    detailStatusPill: $("gate42-detail-status-pill"),
+    detailBlockerChip: $("gate42-detail-blocker"),
+    detailLocationEl: $("gate42-detail-location"),
+    detailOwnerEl: $("gate42-detail-owner"),
+    detailEvidence: $("gate42-detail-evidence"),
+    detailEvidenceImg: $("gate42-detail-evidence-img") as HTMLImageElement,
+    detailEvidenceBadge: $("gate42-detail-evidence-badge"),
+    detailEvidenceCaption: $("gate42-detail-evidence-caption"),
+    detailAiReview: $("gate42-detail-ai-review"),
+    detailNextAction: $("gate42-detail-next-action"),
     detailFields: $("gate42-detail-fields"),
     auditList: $("gate42-audit-list"),
     metadataPanel: $("gate47-metadata"),
@@ -847,6 +1265,8 @@ export function initializeGate42Ui(): void {
   syncTransitionForm(null);
   syncMetadataForm(null);
   syncDetailPlaceholder();
+  setDetailTab("overview");
+  updateIssueCount(0);
 
   els.refreshBtn.addEventListener("click", () => {
     void refreshIssueBoard("manual");
@@ -884,6 +1304,40 @@ export function initializeGate42Ui(): void {
     void saveHumanMetadata();
   });
 
+  document.querySelectorAll<HTMLButtonElement>(".detail-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.detailTab as DetailTabId | undefined;
+      if (tab) {
+        setDetailTab(tab);
+      }
+    });
+  });
+
+  document.getElementById("detail-action-update")?.addEventListener("click", () => {
+    setDetailTab("lifecycle");
+    els?.metadataResponsibleInput.focus();
+    els?.metadataPanel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+  document.getElementById("detail-action-status")?.addEventListener("click", () => {
+    setDetailTab("lifecycle");
+    els?.nextStatusSelect.focus();
+    els?.transitionPanel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+
+  document.getElementById("demo-lightbox-close")?.addEventListener("click", () => {
+    closeDemoLightbox();
+  });
+  document.getElementById("demo-lightbox")?.addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) {
+      closeDemoLightbox();
+    }
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeDemoLightbox();
+    }
+  });
+
   window.addEventListener(ISSUES_CHANGED_EVENT, () => {
     void refreshIssueBoard("event");
   });
@@ -894,6 +1348,37 @@ export function initializeGate42Ui(): void {
 /** Notify the board that issues may have changed (read refresh only). */
 export function notifyIssuesChanged(): void {
   window.dispatchEvent(new CustomEvent(ISSUES_CHANGED_EVENT));
+}
+
+/**
+ * Open Issue Board focused on a specific issue (Home / global search).
+ * When revealForSearch is set, board filters widen to All so the hit is not
+ * hidden behind stale Unresolved/blocker/owner filters.
+ */
+export function openIssueOnBoard(
+  issueId: string,
+  options?: { revealForSearch?: boolean },
+): void {
+  selectedId = issueId;
+  if (options?.revealForSearch && els) {
+    els.statusFilter.value = "ALL";
+    els.blockerFilter.value = "ALL";
+    els.responsibleFilter.value = "ALL";
+    filters = currentFiltersFromUi();
+  }
+  showWorkspace("board");
+  void refreshIssueBoard("event").then(() => {
+    selectedId = issueId;
+    if (options?.revealForSearch && els) {
+      // Re-assert after async refresh in case UI defaults re-applied.
+      els.statusFilter.value = "ALL";
+      els.blockerFilter.value = "ALL";
+      els.responsibleFilter.value = "ALL";
+      filters = currentFiltersFromUi();
+      applyFiltersAndRender();
+    }
+    void loadAndRenderDetail(issueId);
+  });
 }
 
 /** Ask GATE 4.1 saved-issue panel to re-read persisted status (read-only getDoc). */

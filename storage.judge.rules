@@ -1,0 +1,51 @@
+rules_version = '2';
+// GATE 5.4C — candidate visitor-scoped Storage rules (emulator / isolated tests).
+// Production deployable rules remain storage.rules (deny-all) until a founder security gate.
+// Max object size: 5 MiB. Paths: visitors/{uid}/issues/{issueId}/evidence/original.jpg|png
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isEvidenceFile(fileName) {
+      return fileName == 'original.jpg' || fileName == 'original.png';
+    }
+
+    function contentTypeOk() {
+      return request.resource.contentType == 'image/jpeg'
+        || request.resource.contentType == 'image/png';
+    }
+
+    function sizeOk() {
+      return request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function mimeMatchesName(fileName) {
+      return (fileName == 'original.jpg' && request.resource.contentType == 'image/jpeg')
+        || (fileName == 'original.png' && request.resource.contentType == 'image/png');
+    }
+
+    match /visitors/{uid}/issues/{issueId}/evidence/{fileName} {
+      allow read: if isOwner(uid) && isEvidenceFile(fileName);
+
+      // Create or overwrite (retry after failed upload). No public access.
+      allow write: if isOwner(uid)
+        && isEvidenceFile(fileName)
+        && contentTypeOk()
+        && sizeOk()
+        && mimeMatchesName(fileName);
+
+      allow delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

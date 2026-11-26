@@ -1,5 +1,10 @@
 import { getFirebaseServices } from "./firebase";
-import { analyzeIssueWithHybridAi } from "./gate41-analyze";
+import {
+  analyzeIssueWithHybridAi,
+  cloudRecoveryConsentText,
+  type AnalyzeModeChoice,
+} from "./gate41-analyze";
+import type { AnalyzeErrorClassification } from "./domain/analyze-error";
 import { getFixturePreviewDataUrl } from "./fixtures";
 import {
   buildConfirmedOpenIssue,
@@ -25,11 +30,16 @@ import {
 } from "./domain/user-image";
 import {
   formatPersistenceError,
+  getPersistenceMode,
   getPersistenceStatus,
   loadStoredIssueById,
+  persistConfirmedIssuePhotoEvidence,
+  persistPhotoEvidenceUpdate,
   readLastIssueId,
   saveConfirmedOpenIssue,
 } from "./issue-persistence";
+import { photoEvidenceUserMessage } from "./domain/photo-evidence";
+import { initializePhotoStorage, uploadPhotoEvidenceObject } from "./photo-storage";
 import {
   SAVED_ISSUE_SYNC_EVENT,
   notifyIssuesChanged,
@@ -48,10 +58,19 @@ type Gate41Elements = {
   fixtureHidden: HTMLInputElement;
   attachmentHint: HTMLElement;
   userImageInput: HTMLInputElement;
+  cameraImageInput: HTMLInputElement;
   userPreviewWrap: HTMLElement;
   userPreviewImg: HTMLImageElement;
   userImageMeta: HTMLElement;
   removeImageBtn: HTMLButtonElement;
+  replaceImageBtn: HTMLButtonElement;
+  takePhotoBtn: HTMLButtonElement;
+  takePhotoAgainBtn: HTMLButtonElement;
+  uploadPhotoBtn: HTMLButtonElement;
+  captureEmpty: HTMLElement;
+  previewSyntheticBadge: HTMLElement;
+  dropzone: HTMLElement;
+  proposalWarning: HTMLElement;
   previewImg: HTMLImageElement;
   scenarioSummary: HTMLElement;
   loadSampleBtn: HTMLButtonElement;
@@ -59,6 +78,11 @@ type Gate41Elements = {
   noteInput: HTMLTextAreaElement;
   locationInput: HTMLInputElement;
   analyzeBtn: HTMLButtonElement;
+  recoveryPanel: HTMLElement;
+  recoveryDetail: HTMLElement;
+  retryAnalyzeBtn: HTMLButtonElement;
+  tryCloudBtn: HTMLButtonElement;
+  cloudConsentHint: HTMLElement;
   statusEl: HTMLElement;
   proposalPanel: HTMLElement;
   inferenceSourceEl: HTMLElement;
@@ -92,6 +116,8 @@ type ActiveImage =
 let els: Gate41Elements | null = null;
 let activeProposal: AiIssueProposalView | null = null;
 let busy = false;
+/** Last classified Analyze failure — drives manual Retry / Try Cloud recovery UI. */
+let lastAnalyzeFailure: AnalyzeErrorClassification | null = null;
 let manualReloadCount = 0;
 /** Demo whose sample currently matches note/location after an explicit Load Example. */
 let loadedSampleScenarioId: ScenarioId | null = null;
@@ -166,6 +192,22 @@ function captureImageRefFromActive(): CaptureImageRef | null {
   return null;
 }
 
+function syncDropzoneVisibility(previewVisible: boolean): void {
+  if (!els) {
+    return;
+  }
+  // Hide empty photo panel when a preview is already loaded.
+  els.dropzone.hidden = previewVisible;
+  els.captureEmpty.hidden = previewVisible;
+}
+
+function syncSyntheticPreviewBadge(show: boolean): void {
+  if (!els) {
+    return;
+  }
+  els.previewSyntheticBadge.hidden = !show;
+}
+
 function syncAttachmentHint(): void {
   if (!els) {
     return;
@@ -173,28 +215,53 @@ function syncAttachmentHint(): void {
   if (activeImage.kind === "none") {
     els.fixtureHidden.value = "";
     els.attachmentHint.textContent =
-      "No active image. Select a JPEG/PNG above, or optionally load a demo example below.";
+      "No photo yet. Take one now, upload a JPEG/PNG, or try an example below.";
     els.userPreviewWrap.hidden = true;
     els.userPreviewImg.removeAttribute("src");
     els.userImageMeta.textContent = "";
+    syncSyntheticPreviewBadge(false);
+    syncDropzoneVisibility(false);
     return;
   }
   if (activeImage.kind === "user_upload") {
     els.fixtureHidden.value = "";
-    els.attachmentHint.textContent = `Active image: worker-supplied ${activeImage.image.mimeType} “${activeImage.image.fileName}” (${activeImage.image.byteLength} bytes, ${activeImage.image.width}×${activeImage.image.height}). Not a synthetic fixture.`;
+    els.attachmentHint.textContent = `Photo ready: “${activeImage.image.fileName}”. Add your note and location, then Analyze.`;
     els.userPreviewWrap.hidden = false;
     els.userPreviewImg.src = activeImage.previewDataUrl;
     els.userPreviewImg.alt = `Selected field image: ${activeImage.image.fileName}`;
-    els.userImageMeta.textContent = `${activeImage.image.fileName} · ${activeImage.image.mimeType} · ${activeImage.image.width}×${activeImage.image.height} · ${activeImage.image.byteLength} bytes`;
+    els.userImageMeta.textContent = `${activeImage.image.fileName} · ${activeImage.image.mimeType}`;
+    syncSyntheticPreviewBadge(false);
+    syncDropzoneVisibility(true);
     return;
   }
   els.fixtureHidden.value = activeImage.fixtureId;
   const scenarioId = tryScenarioIdFromFixtureId(activeImage.fixtureId);
   const name = scenarioId ? getScenarioById(scenarioId).name : activeImage.fixtureId;
-  els.attachmentHint.textContent = `Active image: synthetic demo “${name}” (${activeImage.fixtureId}). Remove via Clear demo attachment, or replace by selecting a worker JPEG/PNG.`;
-  els.userPreviewWrap.hidden = true;
-  els.userPreviewImg.removeAttribute("src");
-  els.userImageMeta.textContent = "";
+  const fixtureId = activeImage.fixtureId;
+  els.attachmentHint.textContent = `Example photo loaded: “${name}”. You can edit the note, then Analyze — or replace with your own photo.`;
+  // Load the active fixture preview directly so Capture never shows a stale prior scenario image.
+  els.userPreviewWrap.hidden = false;
+  syncSyntheticPreviewBadge(true);
+  syncDropzoneVisibility(true);
+  els.userImageMeta.textContent = `Example · ${name} · practice photo (not a worker upload)`;
+  void getFixturePreviewDataUrl(fixtureId)
+    .then((dataUrl) => {
+      if (!els || activeImage.kind !== "synthetic_fixture" || activeImage.fixtureId !== fixtureId) {
+        return;
+      }
+      els.userPreviewImg.src = dataUrl;
+      els.userPreviewImg.alt = `Example photo preview: ${name}`;
+      // Keep optional demo-section preview in sync with the active fixture bytes.
+      els.previewImg.src = dataUrl;
+      els.previewImg.alt = `Example photo preview: ${name}`;
+    })
+    .catch((err) => {
+      if (!els || activeImage.kind !== "synthetic_fixture" || activeImage.fixtureId !== fixtureId) {
+        return;
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      setStatus(`Could not show example photo: ${message}`, "error");
+    });
 }
 
 function setBusy(next: boolean): void {
@@ -203,6 +270,8 @@ function setBusy(next: boolean): void {
     return;
   }
   els.analyzeBtn.disabled = next;
+  els.retryAnalyzeBtn.disabled = next;
+  els.tryCloudBtn.disabled = next;
   els.confirmBtn.disabled = next || !activeProposal;
   els.rejectBtn.disabled = next || !activeProposal;
   els.reloadBtn.disabled = next;
@@ -211,9 +280,42 @@ function setBusy(next: boolean): void {
   els.loadSampleBtn.disabled = next;
   els.clearDemoBtn.disabled = next;
   els.userImageInput.disabled = next;
+  els.cameraImageInput.disabled = next;
   els.removeImageBtn.disabled = next;
+  els.replaceImageBtn.disabled = next;
+  els.takePhotoBtn.disabled = next;
+  els.takePhotoAgainBtn.disabled = next;
+  els.uploadPhotoBtn.disabled = next;
   els.noteInput.disabled = next;
   els.locationInput.disabled = next;
+}
+
+function hideRecoveryUi(): void {
+  lastAnalyzeFailure = null;
+  if (!els) {
+    return;
+  }
+  els.recoveryPanel.hidden = true;
+  els.tryCloudBtn.hidden = true;
+  els.cloudConsentHint.hidden = true;
+  els.recoveryDetail.textContent = "";
+}
+
+function showRecoveryUi(classification: AnalyzeErrorClassification): void {
+  lastAnalyzeFailure = classification;
+  if (!els) {
+    return;
+  }
+  els.recoveryPanel.hidden = false;
+  els.retryAnalyzeBtn.hidden = !classification.offerRetry;
+  els.tryCloudBtn.hidden = !classification.offerCloudRecovery;
+  els.cloudConsentHint.hidden = !classification.offerCloudRecovery;
+  els.recoveryDetail.textContent =
+    classification.kind === "app_check"
+      ? "App Check blocked the request. Fix attestation, then retry — do not bypass security."
+      : classification.offerCloudRecovery
+        ? "You can retry on-device Analyze, or explicitly try Cloud AI after confirming consent."
+        : "You can retry Analyze when ready. Nothing was saved.";
 }
 
 function renderPersistenceBanner(): void {
@@ -223,8 +325,10 @@ function renderPersistenceBanner(): void {
   const status = getPersistenceStatus();
   els.persistenceEl.replaceChildren();
   if (status.ready) {
+    // Keep readiness details available to assistive tech / DOM, but out of the main canvas.
     els.persistenceEl.className = "banner banner-compact";
     els.persistenceEl.dataset.kind = "ok";
+    els.persistenceEl.hidden = true;
     const details = document.createElement("details");
     details.className = "tech-details";
     const summary = document.createElement("summary");
@@ -235,6 +339,7 @@ function renderPersistenceBanner(): void {
     els.persistenceEl.append(details);
     return;
   }
+  els.persistenceEl.hidden = false;
   els.persistenceEl.className = "banner";
   els.persistenceEl.dataset.kind = "error";
   els.persistenceEl.textContent = status.message;
@@ -256,6 +361,10 @@ function clearProposalUi(): void {
     els.proposalBadge.textContent =
       "AI PROPOSAL — unverified · human review required";
   }
+  els.proposalPanel.dataset.testProposal = "false";
+  els.proposalHeading.textContent = "Human review — AI proposal (unverified)";
+  els.proposalWarning.textContent =
+    "AI output is a proposal only. Fields remain editable. Worker location stays authoritative.";
   els.titleInput.value = "";
   els.descriptionInput.value = "";
   els.categoryInput.value = "";
@@ -287,16 +396,21 @@ function showProposal(view: AiIssueProposalView): void {
   els.blockerInput.checked = view.proposal.blocker;
   els.nextActionInput.value = view.proposal.suggestedNextAction;
   const isTestProposal = view.inferenceSource === TEST_PROPOSAL_INFERENCE_SOURCE;
-  els.proposalHeading.textContent = isTestProposal
-    ? "Human review — TEST PROPOSAL — NOT AI INFERENCE"
-    : "Human review — AI proposal (unverified)";
+  // Keep one prominent TEST label on the badge; avoid repeating the same warning copy.
   els.proposalBadge.dataset.kind = isTestProposal ? "test" : "ai";
   els.proposalBadge.textContent = isTestProposal
     ? "TEST PROPOSAL — NOT AI INFERENCE · human review required"
     : "AI PROPOSAL — unverified · human review required";
+  els.proposalPanel.dataset.testProposal = isTestProposal ? "true" : "false";
+  els.proposalHeading.textContent = isTestProposal
+    ? "Human review — editable fields"
+    : "Human review — AI proposal (unverified)";
+  els.proposalWarning.textContent = isTestProposal
+    ? "Synthetic TEST DATA only — not real AI inference. Edit fields, then Confirm or Reject. Worker location stays authoritative."
+    : "AI output is a proposal only. Fields remain editable. Worker location stays authoritative.";
   setStatus(
     isTestProposal
-      ? "TEST PROPOSAL ready (not AI inference). Human Confirm still required. Worker location remains authoritative."
+      ? "TEST proposal ready for human review."
       : `AI proposal ready (${view.elapsedMs} ms). All AI fields are unverified. Worker location remains authoritative.`,
     "ok",
   );
@@ -414,6 +528,9 @@ function renderSavedIssue(
     | "syntheticFixtureId"
     | "userImageFileName"
     | "userImageMimeType"
+    | "photoEvidenceStatus"
+    | "photoStoragePath"
+    | "photoBoundIssueId"
     | "createdAt"
     | "updatedAt"
   >,
@@ -439,6 +556,9 @@ function renderSavedIssue(
     `syntheticFixtureId: ${issue.syntheticFixtureId ?? "—"}`,
     `userImageFileName: ${issue.userImageFileName ?? "—"}`,
     `userImageMimeType: ${issue.userImageMimeType ?? "—"}`,
+    `photoEvidenceStatus: ${issue.photoEvidenceStatus ?? "—"}`,
+    `photoStoragePath: ${issue.photoStoragePath ?? "—"}`,
+    `photoBoundIssueId: ${issue.photoBoundIssueId ?? "—"}`,
     `createdAt: ${issue.createdAt}`,
     `updatedAt: ${issue.updatedAt}`,
   ].join("\n");
@@ -476,11 +596,14 @@ async function refreshDemoPreview(): Promise<void> {
   }
 }
 
-async function onUserImageSelected(): Promise<void> {
+async function onUserImageSelected(
+  source: HTMLInputElement | null = null,
+): Promise<void> {
   if (!els || busy) {
     return;
   }
-  const file = els.userImageInput.files?.[0];
+  const input = source ?? els.userImageInput;
+  const file = input.files?.[0];
   // Clearing the input should not wipe an already-accepted active upload unless Remove is used.
   if (!file) {
     return;
@@ -495,7 +618,7 @@ async function onUserImageSelected(): Promise<void> {
       bytes,
     });
     if (!validated.ok) {
-      els.userImageInput.value = "";
+      input.value = "";
       setStatus(validated.error, "error");
       return;
     }
@@ -507,13 +630,20 @@ async function onUserImageSelected(): Promise<void> {
       image: validated.value,
       previewDataUrl: validatedUserImageToDataUrl(validated.value),
     };
+    // Keep sibling inputs clear so a later Take/Upload does not reuse stale files.
+    if (input !== els.userImageInput) {
+      els.userImageInput.value = "";
+    }
+    if (input !== els.cameraImageInput) {
+      els.cameraImageInput.value = "";
+    }
     syncAttachmentHint();
     setStatus(
-      `Loaded worker image “${validated.value.fileName}”. Note and location were preserved. Analyze was not started.`,
+      `Photo ready: “${validated.value.fileName}”. Add your note if needed, then Analyze.`,
       "ok",
     );
   } catch (err) {
-    els.userImageInput.value = "";
+    input.value = "";
     const message = err instanceof Error ? err.message : String(err);
     setStatus(`Could not read image file: ${message}`, "error");
   }
@@ -525,14 +655,16 @@ function onRemoveUserImage(): void {
   }
   if (activeImage.kind !== "user_upload") {
     els.userImageInput.value = "";
-    setStatus("No worker image to remove.", "info");
+    els.cameraImageInput.value = "";
+    setStatus("No photo to remove.", "info");
     return;
   }
   activeImage = { kind: "none" };
   els.userImageInput.value = "";
+  els.cameraImageInput.value = "";
   syncAttachmentHint();
   setStatus(
-    "Removed worker image. Note and location were preserved. Select another image or load a demo example before Analyze.",
+    "Photo removed. Your note and location were kept. Take or upload another photo before Analyze.",
     "ok",
   );
 }
@@ -574,16 +706,16 @@ function onLoadExample(): void {
   els.noteInput.value = sample.workerNote;
   els.locationInput.value = sample.locationLabel;
   els.userImageInput.value = "";
+  els.cameraImageInput.value = "";
   activeImage = { kind: "synthetic_fixture", fixtureId: sample.fixtureId };
   loadedSampleScenarioId = scenarioId;
   syncAttachmentHint();
-  void refreshDemoPreview().then(() => {
-    const scenario = getScenarioById(scenarioId);
-    setStatus(
-      `Loaded demo example “${scenario.name}”. You may edit note and location before Analyze. This is optional demo data only.`,
-      "ok",
-    );
-  });
+  const scenario = getScenarioById(scenarioId);
+  setStatus(
+    `Example ready: “${scenario.name}”. Edit the note if you want, then Analyze.`,
+    "ok",
+  );
+  void refreshDemoPreview();
 }
 
 function onClearDemoAttachment(): void {
@@ -598,7 +730,7 @@ function onClearDemoAttachment(): void {
   loadedSampleScenarioId = null;
   syncAttachmentHint();
   setStatus(
-    "Cleared demo attachment. Note and location were left unchanged. Select a worker JPEG/PNG or load another demo before Analyze.",
+    "Example photo cleared. Note and location were kept. Take or upload a photo before Analyze.",
     "ok",
   );
 }
@@ -607,8 +739,11 @@ function onDemoBrowseChange(): void {
   void refreshDemoPreview();
 }
 
-async function onAnalyze(): Promise<void> {
+async function onAnalyze(
+  mode: AnalyzeModeChoice = "prefer_on_device",
+): Promise<void> {
   if (!els || busy) {
+    // Busy guard: ignore double-clicks / concurrent Analyze.
     return;
   }
   const imageRef = captureImageRefFromActive();
@@ -617,13 +752,20 @@ async function onAnalyze(): Promise<void> {
       "Select a JPEG/PNG field image or explicitly load a demo example before Analyze.",
       "error",
     );
+    hideRecoveryUi();
     return;
   }
 
+  // Preserve photo, note, and location — only clear the prior proposal UI.
   clearProposalUi();
   clearReloadStatus();
+  hideRecoveryUi();
   setBusy(true);
-  setStatus("Running Firebase Hybrid inference (PREFER_ON_DEVICE)…");
+  setStatus(
+    mode === "only_in_cloud"
+      ? "Running Firebase Hybrid inference (ONLY_IN_CLOUD) after your consent…"
+      : "Running Firebase Hybrid inference (PREFER_ON_DEVICE)…",
+  );
 
   try {
     syncAttachmentHint();
@@ -636,15 +778,54 @@ async function onAnalyze(): Promise<void> {
       activeImage.kind === "user_upload"
         ? { userImageBytes: activeImage.image.bytes }
         : {},
+      { mode },
     );
     if (!result.ok) {
+      // Photo / note / location intentionally untouched.
       setStatus(result.error, "error");
+      showRecoveryUi(result.classification);
       return;
     }
+    hideRecoveryUi();
     showProposal(result.view);
   } finally {
     setBusy(false);
   }
+}
+
+function onRetryAnalyze(): void {
+  if (!els || busy) {
+    return;
+  }
+  if (!lastAnalyzeFailure?.offerRetry) {
+    setStatus("Retry is not available for this error.", "info");
+    return;
+  }
+  // Manual only — never auto-invoked after kErrorUnknown.
+  void onAnalyze("prefer_on_device");
+}
+
+function onTryCloudAnalyze(): void {
+  if (!els || busy) {
+    return;
+  }
+  if (!lastAnalyzeFailure?.offerCloudRecovery) {
+    setStatus(
+      "Cloud recovery is only offered after an on-device AI runtime failure.",
+      "info",
+    );
+    return;
+  }
+  const consented = window.confirm(cloudRecoveryConsentText());
+  if (!consented) {
+    setStatus(
+      "Cloud Analyze cancelled. Your photo and description are still available.",
+      "info",
+    );
+    return;
+  }
+  // Explicit user consent required — never automatic after kErrorUnknown.
+  void onAnalyze("only_in_cloud");
 }
 
 async function onConfirm(): Promise<void> {
@@ -656,11 +837,14 @@ async function onConfirm(): Promise<void> {
   setStatus("Validating human confirmation…");
 
   try {
+    const sessionBytes =
+      activeImage.kind === "user_upload" ? activeImage.image.bytes : null;
     const built = buildConfirmedOpenIssue({
       proposalSessionId: activeProposal.proposalSessionId,
       worker: activeProposal.worker,
       inferenceSource: activeProposal.inferenceSource,
       aiSuggestedLocation: activeProposal.aiSuggestedLocation,
+      persistenceMode: getPersistenceMode(),
       edited: {
         title: els.titleInput.value,
         description: els.descriptionInput.value,
@@ -674,14 +858,155 @@ async function onConfirm(): Promise<void> {
       return;
     }
 
+    // 1) Persist issue + create audit (idempotent). Does not trigger AI.
     const saved = await saveConfirmedOpenIssue(built.issue, built.audit);
-    renderSavedIssue(saved);
+
+    // 2) Visitor mode: upload exact session bytes to Storage, then link reference.
+    const photo = await persistConfirmedIssuePhotoEvidence({
+      issue: saved,
+      sessionBytes,
+    });
+    renderSavedIssue(photo.issue);
+    const photoNote = photoEvidenceUserMessage(photo.issue.photoEvidenceStatus);
+    const kind =
+      photo.issue.photoEvidenceStatus === "ready" ||
+      photo.issue.photoEvidenceStatus === "absent" ||
+      photo.issue.photoEvidenceStatus === "legacy_unavailable"
+        ? "ok"
+        : "error";
     setStatus(
-      `Issue saved as OPEN (id=${saved.id}). Open Issue Board to track it. Reject never writes; repeat Confirm is idempotent for this proposal.`,
+      `Issue saved as OPEN (id=${photo.issue.id}). ${photoNote}${
+        photo.uploadAttempted && photo.message !== photoNote
+          ? ` — ${photo.message}`
+          : photo.issue.photoEvidenceStatus === "legacy_unavailable"
+            ? ` ${photo.message}`
+            : ""
+      } Open Issue Board to track it.`,
+      kind,
+    );
+    syncPhotoRetryUi(photo.issue);
+    notifyIssuesChanged();
+    clearProposalUi();
+  } catch (err) {
+    setStatus(formatPersistenceError(err), "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
+function syncPhotoRetryUi(issue: {
+  id: string;
+  photoEvidenceStatus: string;
+  photoStoragePath: string | null;
+  photoContentType: string | null;
+  photoByteLength: number | null;
+  photoUploadedAt: string | null;
+  photoBoundIssueId: string | null;
+  userImageMimeType: string | null;
+  userImageFileName: string | null;
+}): void {
+  if (!els) {
+    return;
+  }
+  const retryBtn = document.getElementById(
+    "gate41-retry-photo",
+  ) as HTMLButtonElement | null;
+  if (!retryBtn) {
+    return;
+  }
+  const needsRetry =
+    issue.photoEvidenceStatus === "upload_failed" ||
+    issue.photoEvidenceStatus === "ref_write_failed";
+  retryBtn.hidden = !needsRetry;
+  retryBtn.dataset.issueId = issue.id;
+  retryBtn.dataset.mode = issue.photoEvidenceStatus;
+}
+
+async function onRetryPhotoEvidence(): Promise<void> {
+  if (!els || busy) {
+    return;
+  }
+  const retryBtn = document.getElementById(
+    "gate41-retry-photo",
+  ) as HTMLButtonElement | null;
+  const issueId = retryBtn?.dataset.issueId;
+  if (!issueId) {
+    return;
+  }
+  setBusy(true);
+  setStatus("Retrying photo evidence persistence…");
+  try {
+    if (retryBtn.dataset.mode === "ref_write_failed") {
+      // Object may already exist — rewrite Firestore reference only if session path known.
+      const current = await loadStoredIssueById(issueId);
+      if (
+        current?.photoStoragePath &&
+        current.photoContentType &&
+        current.photoByteLength
+      ) {
+        const fixed = await persistPhotoEvidenceUpdate({
+          issueId,
+          nextStatus: "ready",
+          storagePath: current.photoStoragePath,
+          contentType: current.photoContentType as "image/jpeg" | "image/png",
+          byteLength: current.photoByteLength,
+          uploadedAt: current.photoUploadedAt || new Date().toISOString(),
+          boundIssueId: issueId,
+        });
+        renderSavedIssue(fixed as never);
+        syncPhotoRetryUi(fixed);
+        setStatus(
+          "Firestore photo reference restored. Evidence is linked to this issue.",
+          "ok",
+        );
+        notifyIssuesChanged();
+        return;
+      }
+    }
+
+    if (activeImage.kind !== "user_upload") {
+      setStatus(
+        "Session photo bytes are no longer available. Re-select the JPEG/PNG, Analyze, and Confirm again — or keep the metadata-only record.",
+        "error",
+      );
+      return;
+    }
+    initializePhotoStorage();
+    const uploaded = await uploadPhotoEvidenceObject({
+      issueId,
+      contentType: activeImage.image.mimeType,
+      bytes: activeImage.image.bytes,
+      fileName: activeImage.image.fileName,
+    });
+    if (!uploaded.ok) {
+      await persistPhotoEvidenceUpdate({
+        issueId,
+        nextStatus: "upload_failed",
+        storagePath: null,
+        contentType: null,
+        byteLength: null,
+        uploadedAt: null,
+        boundIssueId: null,
+      });
+      setStatus(uploaded.error || "Photo upload retry failed.", "error");
+      return;
+    }
+    const ready = await persistPhotoEvidenceUpdate({
+      issueId,
+      nextStatus: "ready",
+      storagePath: uploaded.storagePath,
+      contentType: uploaded.contentType,
+      byteLength: uploaded.byteLength,
+      uploadedAt: uploaded.uploadedAt,
+      boundIssueId: uploaded.boundIssueId,
+    });
+    renderSavedIssue(ready as never);
+    syncPhotoRetryUi(ready);
+    setStatus(
+      "Worker photo stored in Firebase Storage and linked to this issue.",
       "ok",
     );
     notifyIssuesChanged();
-    clearProposalUi();
   } catch (err) {
     setStatus(formatPersistenceError(err), "error");
   } finally {
@@ -733,15 +1058,37 @@ async function onReloadSaved(
     if (!id) {
       const message =
         "No saved issue id in this browser. Confirm and Save an issue first.";
-      setStatus(message, "error");
-      setReloadStatus(message, "error");
+      if (source === "startup") {
+        // Fresh Capture should stay actionable; do not paint a permanent error.
+        setStatus(
+          "Take or upload a photo, write a short note, then Analyze. Confirm saves only after you review the draft.",
+          "info",
+        );
+        setReloadStatus("No prior saved issue to restore.", "info");
+      } else {
+        setStatus(message, "error");
+        setReloadStatus(message, "error");
+      }
       return;
     }
     const issue = await loadStoredIssueById(id);
     if (!issue) {
       const message = `No issue found for id=${id}. Emulator data may have been cleared.`;
-      setStatus(message, "error");
-      setReloadStatus(message, "error");
+      if (source === "startup") {
+        setStatus(
+          "Take or upload a photo, write a short note, then Analyze. Confirm saves only after you review the draft.",
+          "info",
+        );
+        setReloadStatus(
+          `Prior saved id was not found in Firestore (may have been cleared).`,
+          "info",
+        );
+      } else if (source === "sync") {
+        setReloadStatus(message, "info");
+      } else {
+        setStatus(message, "error");
+        setReloadStatus(message, "error");
+      }
       return;
     }
     renderSavedIssue(issue);
@@ -788,10 +1135,19 @@ export function initializeGate41Ui(): void {
     fixtureHidden: $("gate41-fixture") as HTMLInputElement,
     attachmentHint: $("gate41-attachment-hint"),
     userImageInput: $("gate41-user-image") as HTMLInputElement,
+    cameraImageInput: $("gate41-user-image-camera") as HTMLInputElement,
     userPreviewWrap: $("gate41-user-preview-wrap"),
     userPreviewImg: $("gate41-user-preview") as HTMLImageElement,
     userImageMeta: $("gate41-user-image-meta"),
     removeImageBtn: $("gate41-remove-image") as HTMLButtonElement,
+    replaceImageBtn: $("gate41-replace-image") as HTMLButtonElement,
+    takePhotoBtn: $("gate41-take-photo") as HTMLButtonElement,
+    takePhotoAgainBtn: $("gate41-take-photo-again") as HTMLButtonElement,
+    uploadPhotoBtn: $("gate41-upload-photo") as HTMLButtonElement,
+    captureEmpty: $("gate41-capture-empty"),
+    previewSyntheticBadge: $("gate41-preview-synthetic-badge"),
+    dropzone: $("gate41-dropzone"),
+    proposalWarning: $("gate41-proposal-warning"),
     previewImg: $("gate41-preview") as HTMLImageElement,
     scenarioSummary: $("gate41-scenario-summary"),
     loadSampleBtn: $("gate41-load-sample") as HTMLButtonElement,
@@ -799,6 +1155,11 @@ export function initializeGate41Ui(): void {
     noteInput: $("gate41-note") as HTMLTextAreaElement,
     locationInput: $("gate41-location") as HTMLInputElement,
     analyzeBtn: $("gate41-analyze") as HTMLButtonElement,
+    recoveryPanel: $("gate41-recovery"),
+    recoveryDetail: $("gate41-recovery-detail"),
+    retryAnalyzeBtn: $("gate41-retry-analyze") as HTMLButtonElement,
+    tryCloudBtn: $("gate41-try-cloud") as HTMLButtonElement,
+    cloudConsentHint: $("gate41-cloud-consent-hint"),
     statusEl: $("gate41-status"),
     proposalPanel: $("gate41-proposal"),
     inferenceSourceEl: $("gate41-inference-source"),
@@ -835,16 +1196,26 @@ export function initializeGate41Ui(): void {
   }
 
   els.analyzeBtn.addEventListener("click", () => {
-    void onAnalyze();
+    void onAnalyze("prefer_on_device");
+  });
+  els.retryAnalyzeBtn.addEventListener("click", () => {
+    onRetryAnalyze();
+  });
+  els.tryCloudBtn.addEventListener("click", () => {
+    onTryCloudAnalyze();
   });
   els.confirmBtn.addEventListener("click", () => {
     void onConfirm();
   });
+  hideRecoveryUi();
   els.rejectBtn.addEventListener("click", () => {
     onReject();
   });
   els.reloadBtn.addEventListener("click", () => {
     void onReloadSaved("manual");
+  });
+  document.getElementById("gate41-retry-photo")?.addEventListener("click", () => {
+    void onRetryPhotoEvidence();
   });
   els.loadSampleBtn.addEventListener("click", () => {
     onLoadExample();
@@ -852,12 +1223,60 @@ export function initializeGate41Ui(): void {
   els.clearDemoBtn.addEventListener("click", () => {
     onClearDemoAttachment();
   });
+  const openCameraPicker = () => {
+    els?.cameraImageInput.click();
+  };
+  const openUploadPicker = () => {
+    els?.userImageInput.click();
+  };
+
   els.userImageInput.addEventListener("change", () => {
-    void onUserImageSelected();
+    void onUserImageSelected(els?.userImageInput ?? null);
+  });
+  els.cameraImageInput.addEventListener("change", () => {
+    void onUserImageSelected(els?.cameraImageInput ?? null);
   });
   els.removeImageBtn.addEventListener("click", () => {
     onRemoveUserImage();
   });
+  els.replaceImageBtn.addEventListener("click", () => {
+    openUploadPicker();
+  });
+  els.takePhotoBtn.addEventListener("click", () => {
+    openCameraPicker();
+  });
+  els.takePhotoAgainBtn.addEventListener("click", () => {
+    openCameraPicker();
+  });
+  els.uploadPhotoBtn.addEventListener("click", () => {
+    openUploadPicker();
+  });
+
+  const setDrag = (on: boolean) => {
+    els?.dropzone.classList.toggle("is-dragover", on);
+  };
+  els.dropzone.addEventListener("dragenter", (event) => {
+    event.preventDefault();
+    setDrag(true);
+  });
+  els.dropzone.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    setDrag(true);
+  });
+  els.dropzone.addEventListener("dragleave", () => setDrag(false));
+  els.dropzone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    setDrag(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (!file || !els) {
+      return;
+    }
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    els.userImageInput.files = transfer.files;
+    void onUserImageSelected(els.userImageInput);
+  });
+
   els.scenarioSelect.addEventListener("change", () => {
     onDemoBrowseChange();
   });
@@ -876,6 +1295,7 @@ export function initializeGate41Ui(): void {
   els.noteInput.value = "";
   els.locationInput.value = "";
   els.userImageInput.value = "";
+  els.cameraImageInput.value = "";
   syncAttachmentHint();
   void refreshDemoPreview();
 
@@ -884,7 +1304,7 @@ export function initializeGate41Ui(): void {
     void onReloadSaved("startup");
   } else {
     setStatus(
-      "Describe any field issue, select a JPEG/PNG, then Analyze with AI. Optional demos are under “Try a Demo Example.” Confirm writes only after human review.",
+      "Take or upload a photo, write a short note, then Analyze. Confirm saves only after you review the draft.",
       "info",
     );
   }

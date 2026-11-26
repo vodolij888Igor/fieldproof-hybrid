@@ -7,7 +7,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/rules/**/*.rules.test.ts"],
+    include: ["src/rules/firestore.judge.rules.test.ts"],
+    exclude: ["src/rules/storage.judge.rules.test.ts"],
     fileParallelism: false,
     testTimeout: 60_000,
     hookTimeout: 60_000,

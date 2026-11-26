@@ -258,6 +258,12 @@ export function validateFirebaseJsonForHosting(raw: unknown): {
       'firebase.json firestore.rules must remain "firestore.rules" (deny-all). Do not deploy judge/emulator rules from this file.',
     );
   }
+  const storage = config.storage as Record<string, unknown> | undefined;
+  if (!storage || storage.rules !== "storage.rules") {
+    errors.push(
+      'firebase.json storage.rules must remain "storage.rules" (deny-all). Do not deploy storage.judge.rules from this file.',
+    );
+  }
   const hosting = config.hosting as Record<string, unknown> | undefined;
   if (!hosting) {
     errors.push("firebase.json must define hosting.");

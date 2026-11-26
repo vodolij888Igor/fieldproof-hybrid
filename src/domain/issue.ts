@@ -65,13 +65,26 @@ export interface ConfirmedOpenIssue {
   inferenceSource: string;
   humanConfirmed: true;
   /**
-   * Honest image provenance. User upload bytes are never stored.
+   * Honest image provenance.
+   * GATE 5.4C: visitor mode may persist bytes in Storage; Firestore keeps references only.
    * syntheticFixtureId is set only for synthetic fixtures; null for user uploads.
    */
   imageProvenance: ImageProvenance;
   syntheticFixtureId: FixtureId | null;
   userImageFileName: string | null;
   userImageMimeType: UserImageMime | null;
+  photoEvidenceStatus:
+    | "absent"
+    | "pending"
+    | "ready"
+    | "upload_failed"
+    | "ref_write_failed"
+    | "legacy_unavailable";
+  photoStoragePath: string | null;
+  photoContentType: UserImageMime | null;
+  photoByteLength: number | null;
+  photoUploadedAt: string | null;
+  photoBoundIssueId: string | null;
   aiSuggestedLocation: string;
   clientSubmissionId: string;
 }
@@ -203,7 +216,7 @@ export function validateEditableProposal(
 /**
  * Build the confirmed OPEN issue draft.
  * Worker location is always authoritative; AI location is stored only as suggestion metadata.
- * User image bytes are never persisted.
+ * GATE 5.4C: Firestore stores photo references only; bytes go to Storage in visitor mode.
  */
 export function buildConfirmedOpenIssue(params: {
   proposalSessionId: string;
@@ -212,6 +225,8 @@ export function buildConfirmedOpenIssue(params: {
   edited: EditableProposalFields;
   aiSuggestedLocation: string;
   nowIso?: string;
+  /** Defaults to legacy (no secure Storage path without Auth UID). */
+  persistenceMode?: "legacy" | "visitor";
 }):
   | { ok: true; issue: ConfirmedOpenIssue; audit: IssueCreatedAuditEvent }
   | { ok: false; error: string } {
@@ -233,6 +248,36 @@ export function buildConfirmedOpenIssue(params: {
   const now = params.nowIso ?? new Date().toISOString();
   const locationLabel = workerCheck.value.locationLabel;
   const image = workerCheck.value.image;
+  const imageProvenance =
+    image.kind === "user_upload" ? "user_upload" : "synthetic_fixture";
+  const persistenceMode = params.persistenceMode ?? "legacy";
+  const photo =
+    imageProvenance === "synthetic_fixture"
+      ? {
+          photoEvidenceStatus: "absent" as const,
+          photoStoragePath: null,
+          photoContentType: null,
+          photoByteLength: null,
+          photoUploadedAt: null,
+          photoBoundIssueId: null,
+        }
+      : persistenceMode === "visitor"
+        ? {
+            photoEvidenceStatus: "pending" as const,
+            photoStoragePath: null,
+            photoContentType: null,
+            photoByteLength: null,
+            photoUploadedAt: null,
+            photoBoundIssueId: null,
+          }
+        : {
+            photoEvidenceStatus: "legacy_unavailable" as const,
+            photoStoragePath: null,
+            photoContentType: null,
+            photoByteLength: null,
+            photoUploadedAt: null,
+            photoBoundIssueId: null,
+          };
 
   const issue: ConfirmedOpenIssue = {
     id: params.proposalSessionId,
@@ -248,12 +293,12 @@ export function buildConfirmedOpenIssue(params: {
     updatedAt: now,
     inferenceSource: params.inferenceSource,
     humanConfirmed: true,
-    imageProvenance:
-      image.kind === "user_upload" ? "user_upload" : "synthetic_fixture",
+    imageProvenance,
     syntheticFixtureId:
       image.kind === "synthetic_fixture" ? image.fixtureId : null,
     userImageFileName: image.kind === "user_upload" ? image.fileName : null,
     userImageMimeType: image.kind === "user_upload" ? image.mimeType : null,
+    ...photo,
     aiSuggestedLocation: params.aiSuggestedLocation,
     clientSubmissionId: params.proposalSessionId,
   };

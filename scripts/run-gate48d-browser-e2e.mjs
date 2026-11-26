@@ -210,6 +210,10 @@ async function withCdp(port, fn) {
   };
   ws.addEventListener("message", (ev) => {
     const data = JSON.parse(String(ev.data));
+    if (data.method === "Page.javascriptDialogOpening") {
+      void send("Page.handleJavaScriptDialog", { accept: true });
+      return;
+    }
     if (data.method === "Network.requestWillBeSent") {
       const url = data.params?.request?.url || "";
       const bare = url.split("?")[0];
@@ -308,7 +312,29 @@ async function runProfileFlow(label, debugPort, opts = {}) {
       `(() => {
         document.getElementById('nav-capture')?.click();
         document.querySelector('#gate41-demo')?.setAttribute('open','');
-        document.getElementById('gate41-load-sample')?.click();
+        return true;
+      })()`,
+    );
+    await sleep(500);
+    // Retry example load — confirm dialogs are auto-accepted via CDP.
+    let fixtureReady = false;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await evalJs(send, `document.getElementById('gate41-load-sample')?.click()`);
+      await sleep(350);
+      fixtureReady = Boolean(
+        await evalJs(
+          send,
+          `Boolean(document.getElementById('gate41-fixture')?.value)`,
+        ),
+      );
+      if (fixtureReady) break;
+    }
+    if (!fixtureReady) {
+      throw new Error(`${label} failed to load synthetic demo fixture`);
+    }
+    await evalJs(
+      send,
+      `(() => {
         const note = document.getElementById('gate41-note');
         const loc = document.getElementById('gate41-location');
         if (note) note.value = ${JSON.stringify(opts.note || `${label} synthetic note`)};
@@ -318,7 +344,7 @@ async function runProfileFlow(label, debugPort, opts = {}) {
         return true;
       })()`,
     );
-    await sleep(400);
+    await sleep(200);
 
     if (opts.rejectOnly) {
       await evalJs(send, `window.__FP_E2E__.injectTestProposal()`);
@@ -494,14 +520,22 @@ async function runProfileFlow(label, debugPort, opts = {}) {
         send,
         `(() => {
           const pre = document.getElementById('gate42-detail-pre')?.textContent || '';
-          const audit = document.getElementById('gate42-audit-pre')?.textContent || '';
+          const audit =
+            document.getElementById('gate42-audit-list')?.textContent ||
+            document.getElementById('gate42-audit-pre')?.textContent ||
+            '';
           return {
             status: document.getElementById('gate44-current-status')?.textContent,
             detail: pre,
             audit,
-            hasCreated: audit.includes('issue_created'),
-            hasMeta: audit.includes('issue_metadata_updated'),
-            hasTransition: audit.includes('status_transition'),
+            hasCreated:
+              audit.includes('issue_created') || audit.includes('Issue created'),
+            hasMeta:
+              audit.includes('issue_metadata_updated') ||
+              audit.includes('Ownership / readiness updated'),
+            hasTransition:
+              audit.includes('status_transition') ||
+              audit.includes('Status transition'),
             cardCount: document.querySelectorAll('#gate42-list .issue-card').length
           };
         })()`,
@@ -524,7 +558,11 @@ async function runProfileFlow(label, debugPort, opts = {}) {
           return {
             count: cards.length,
             fp: window.__FP_E2E__.getFingerprint(),
-            auditLen: (document.getElementById('gate42-audit-pre')?.textContent || '').length
+            auditLen: (
+              document.getElementById('gate42-audit-list')?.textContent ||
+              document.getElementById('gate42-audit-pre')?.textContent ||
+              ''
+            ).length
           };
         })()`,
       );

@@ -1,0 +1,11 @@
+rules_version = '2';
+// GATE 5.4C — deployable / production Storage rules: deny all client access.
+// Visitor-scoped candidate rules live in storage.judge.rules (emulator/tests only).
+// Do not treat emulator PASS as production Storage readiness.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

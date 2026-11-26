@@ -128,6 +128,12 @@ const firebaseJson = JSON.parse(
 if (firebaseJson?.firestore?.rules !== "firestore.rules") {
   fail('firebase.json must keep firestore.rules = "firestore.rules" (deny-all).');
 }
+if (firebaseJson?.storage?.rules !== "storage.rules") {
+  fail('firebase.json must keep storage.rules = "storage.rules" (deny-all).');
+}
+if (String(firebaseJson?.storage?.rules || "").includes("judge")) {
+  fail("firebase.json must not deploy storage.judge.rules in GATE 5.4C.");
+}
 if (String(firebaseJson?.firestore?.rules || "").includes("emulator")) {
   fail("firebase.json must not deploy firestore.emulator.rules.");
 }
@@ -155,6 +161,10 @@ if (firebaserc?.projects?.default !== "fieldproof-hybrid") {
 const denyAll = readFileSync(resolve(ROOT, "firestore.rules"), "utf8");
 if (!/allow read, write:\s*if false/.test(denyAll)) {
   fail("firestore.rules must remain deny-all for GATE 5.1.");
+}
+const storageDenyAll = readFileSync(resolve(ROOT, "storage.rules"), "utf8");
+if (!/allow read, write:\s*if false/.test(storageDenyAll)) {
+  fail("storage.rules must remain deny-all for GATE 5.4C.");
 }
 
 if (!existsSync(resolve(ROOT, "firestore.judge.rules"))) {

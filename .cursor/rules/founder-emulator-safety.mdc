@@ -1,0 +1,12 @@
+---
+description: Protect founder Firestore emulator :8080 from destructive agent cleanup and false connection claims
+alwaysApply: true
+---
+
+# Founder emulator safety
+
+- Never run `Get-Process java | Stop-Process`, broad JVM kills, or `taskkill` on unowned/shared emulator processes.
+- Never kill or reset founder port **8080** (`fieldproof-hybrid` legacy Firestore emulator).
+- Never `clearFirestore`, wipe, reseed, or import snapshots over the live founder emulator without explicit founder approval.
+- Destructive tests must use isolated projects/ports only — never `fieldproof-hybrid` on `:8080`.
+- Do not claim "Connected" from projectId alone; distinguish empty Firestore results from unavailable backend.

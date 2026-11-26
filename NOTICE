@@ -1,0 +1,41 @@
+FieldProof Hybrid
+Copyright 2026 the copyright holders of the FieldProof Hybrid competition repository.
+
+This product includes software developed for the Google #BuildHybridAI 2026
+competition entry "FieldProof Hybrid — AI-Powered Field Work & Exception Control."
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+---------------------------------------------------------------------------
+Competition repository vs commercial product
+
+Apache License 2.0 was approved by the founder on 2026-11-25 for this
+FieldProof Hybrid competition repository only.
+
+Future KOSYLORD SYSTEMS commercial products, trademarks, and proprietary
+extensions are separate and are not licensed by this NOTICE or LICENSE unless
+explicitly stated in a future agreement.
+
+---------------------------------------------------------------------------
+Synthetic media and provenance
+
+Files under public/demo-assets/ and public/approved-home/ are synthetic or
+founder-approved demo/UI surfaces documented in each directory's PROVENANCE.md
+(and docs/APPROVED_HOME_ASSET_MAPPING.md).
+
+They are not real jobsite evidence, employer data, or customer photos.
+Do not treat them as authentic field records.
+
+The Apache License covers the copyrightable software and documentation in this
+repository. It does not grant rights in third-party trademarks, and it does not
+re-license assets that you separately obtain from outside this repository.
+
+---------------------------------------------------------------------------
+Third-party services and trademarks
+
+Firebase, Google, Gemini, Chrome, Devpost, and related marks are trademarks of
+their respective owners. Use of those services is governed by their terms.
+
+Runtime dependencies (for example the Firebase JavaScript SDK) retain their own
+licenses as declared by their packages; see package.json / package-lock.json.
+This NOTICE does not modify those licenses.

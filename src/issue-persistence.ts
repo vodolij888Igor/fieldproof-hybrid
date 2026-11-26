@@ -53,6 +53,16 @@ import {
   initializeVisitorAuthForProduction,
 } from "./visitor-auth";
 import { redactSensitive } from "./redact";
+import {
+  initializePhotoStorage,
+  uploadPhotoEvidenceObject,
+} from "./photo-storage";
+import type { PhotoEvidenceMime, PhotoEvidenceStatus } from "./domain/photo-evidence";
+import {
+  applyPhotoEvidenceToIssue,
+  buildPhotoEvidenceAudit,
+  shouldAttemptPhotoUpload,
+} from "./domain/photo-evidence-persist";
 
 const LEGACY_ISSUES_COLLECTION = "issues";
 const AUDIT_SUBCOLLECTION = "audit";
@@ -434,11 +444,17 @@ export async function ensurePersistenceReady(): Promise<FirestorePersistenceStat
     );
   }
   const uid = await ensureAnonymousVisitor();
+  // Best-effort Storage emulator for GATE 5.4C photo evidence (visitor only).
+  const storageInit = initializePhotoStorage();
+  const storageNote = storageInit.ok
+    ? " Storage emulator ready for visitor photo evidence."
+    : ` Storage photo evidence unavailable: ${storageInit.error}`;
+
   status = {
     ...status,
     ready: true,
     authUid: uid,
-    message: `Visitor mode ready: Anonymous uid=${uid}; Firestore ${status.host}:${status.port}; paths visitors/{uid}/issues. Judge emulator rules; not production.`,
+    message: `Visitor mode ready: Anonymous uid=${uid}; Firestore ${status.host}:${status.port}; paths visitors/{uid}/issues. Judge emulator rules; not production.${storageNote}`,
   };
   return status;
 }
@@ -819,6 +835,192 @@ export async function saveConfirmedOpenIssue(
 
   rememberLastIssueId(issue.id);
   return issue;
+}
+
+/**
+ * GATE 5.4C — write photo evidence fields + matching audit after Storage upload attempt.
+ * Never invents ready evidence. Refuses production writes via requireReadyContext.
+ */
+export async function persistPhotoEvidenceUpdate(args: {
+  issueId: string;
+  nextStatus: PhotoEvidenceStatus;
+  storagePath: string | null;
+  contentType: PhotoEvidenceMime | null;
+  byteLength: number | null;
+  uploadedAt: string | null;
+  boundIssueId: string | null;
+}): Promise<ConfirmedOpenIssue> {
+  const { firestore, uid } = await requireReadyContext();
+  if (mode !== "visitor" || !uid) {
+    throw new Error(
+      "GATE 5.4C refused photo reference write: visitor Auth UID required.",
+    );
+  }
+
+  const issueRef = issueDocRef(firestore, uid, args.issueId);
+  const existing = await getDoc(issueRef);
+  if (!existing.exists()) {
+    throw new Error("GATE 5.4C refused photo reference write: issue not found.");
+  }
+  const current = existing.data() as ConfirmedOpenIssue & {
+    lastAuditEventId?: string | null;
+  };
+  const previousStatus = (current.photoEvidenceStatus ||
+    "pending") as PhotoEvidenceStatus;
+  if (previousStatus === args.nextStatus && args.nextStatus === "ready") {
+    return current;
+  }
+
+  const nowIso = new Date().toISOString();
+  const audit = buildPhotoEvidenceAudit({
+    issueId: args.issueId,
+    previousStatus,
+    nextStatus: args.nextStatus,
+    storagePath: args.storagePath,
+    contentType: args.contentType,
+    byteLength: args.byteLength,
+    nowIso,
+  });
+  const nextIssue = applyPhotoEvidenceToIssue(current, {
+    status: args.nextStatus,
+    storagePath: args.storagePath,
+    contentType: args.contentType,
+    byteLength: args.byteLength,
+    uploadedAt: args.uploadedAt,
+    boundIssueId: args.boundIssueId,
+    updatedAt: nowIso,
+  });
+  const auditRef = auditDocRef(firestore, uid, args.issueId, audit.clientRequestId);
+  const batch = writeBatch(firestore);
+  batch.set(issueRef, {
+    ...nextIssue,
+    lastAuditEventId: audit.clientRequestId,
+  });
+  batch.set(auditRef, audit);
+  try {
+    await batch.commit();
+  } catch (err) {
+    // Upload may have succeeded; mark as ref_write_failed for honest retry.
+    throw err;
+  }
+  return nextIssue;
+}
+
+/**
+ * After human Confirm: upload session bytes (visitor mode) and update Firestore reference.
+ * Never triggers AI. Never substitutes demo images.
+ */
+export async function persistConfirmedIssuePhotoEvidence(args: {
+  issue: ConfirmedOpenIssue;
+  sessionBytes: Uint8Array | null;
+}): Promise<{
+  issue: ConfirmedOpenIssue;
+  uploadAttempted: boolean;
+  message: string;
+}> {
+  const decision = shouldAttemptPhotoUpload({
+    persistenceMode: mode,
+    imageProvenance: args.issue.imageProvenance,
+    photoEvidenceStatus: args.issue.photoEvidenceStatus,
+    hasSessionBytes: Boolean(args.sessionBytes && args.sessionBytes.byteLength > 0),
+  });
+  if (!decision.attempt) {
+    return {
+      issue: args.issue,
+      uploadAttempted: false,
+      message: decision.reason,
+    };
+  }
+
+  const init = initializePhotoStorage();
+  if (!init.ok) {
+    try {
+      const failed = await persistPhotoEvidenceUpdate({
+        issueId: args.issue.id,
+        nextStatus: "upload_failed",
+        storagePath: null,
+        contentType: null,
+        byteLength: null,
+        uploadedAt: null,
+        boundIssueId: null,
+      });
+      return {
+        issue: failed,
+        uploadAttempted: true,
+        message: init.error,
+      };
+    } catch {
+      return {
+        issue: { ...args.issue, photoEvidenceStatus: "upload_failed" },
+        uploadAttempted: true,
+        message: init.error,
+      };
+    }
+  }
+
+  const mime = args.issue.userImageMimeType || "image/jpeg";
+  const uploaded = await uploadPhotoEvidenceObject({
+    issueId: args.issue.id,
+    contentType: mime,
+    bytes: args.sessionBytes!,
+    fileName: args.issue.userImageFileName || undefined,
+  });
+
+  if (!uploaded.ok) {
+    try {
+      const failed = await persistPhotoEvidenceUpdate({
+        issueId: args.issue.id,
+        nextStatus: "upload_failed",
+        storagePath: null,
+        contentType: null,
+        byteLength: null,
+        uploadedAt: null,
+        boundIssueId: null,
+      });
+      return {
+        issue: failed,
+        uploadAttempted: true,
+        message: uploaded.error || "Photo upload failed.",
+      };
+    } catch (err) {
+      return {
+        issue: { ...args.issue, photoEvidenceStatus: "upload_failed" },
+        uploadAttempted: true,
+        message: uploaded.error || formatPersistenceError(err),
+      };
+    }
+  }
+
+  try {
+    const ready = await persistPhotoEvidenceUpdate({
+      issueId: args.issue.id,
+      nextStatus: "ready",
+      storagePath: uploaded.storagePath,
+      contentType: uploaded.contentType,
+      byteLength: uploaded.byteLength,
+      uploadedAt: uploaded.uploadedAt,
+      boundIssueId: uploaded.boundIssueId,
+    });
+    return {
+      issue: ready,
+      uploadAttempted: true,
+      message: "Worker photo stored in Firebase Storage and linked to this issue.",
+    };
+  } catch (err) {
+    return {
+      issue: {
+        ...args.issue,
+        photoEvidenceStatus: "ref_write_failed",
+        photoStoragePath: uploaded.storagePath,
+        photoContentType: uploaded.contentType,
+        photoByteLength: uploaded.byteLength,
+        photoUploadedAt: uploaded.uploadedAt,
+        photoBoundIssueId: uploaded.boundIssueId,
+      },
+      uploadAttempted: true,
+      message: `Photo uploaded but Firestore reference write failed: ${formatPersistenceError(err)}. Retry reference update.`,
+    };
+  }
 }
 
 export async function loadOpenIssueById(

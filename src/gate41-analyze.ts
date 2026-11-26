@@ -5,6 +5,13 @@ import { validateIssueJson } from "./issue-schema";
 import { redactSensitive } from "./redact";
 import { buildAnalyzePrompt } from "./domain/analyze-prompt";
 import {
+  classifyAnalyzeError,
+  classifyInvalidProposalFailure,
+  mayAutoInvokeCloudAfterFailure,
+  type AnalyzeErrorClassification,
+  type AnalyzeErrorKind,
+} from "./domain/analyze-error";
+import {
   findForbiddenCompletionClaims,
   validateWorkerCapture,
   type AiIssueProposalView,
@@ -13,12 +20,42 @@ import {
 import { bytesToBase64 } from "./domain/user-image";
 
 export { buildAnalyzePrompt } from "./domain/analyze-prompt";
+export {
+  classifyAnalyzeError,
+  mayAutoInvokeCloudAfterFailure,
+  AUTO_CLOUD_AFTER_ON_DEVICE_FAILURE,
+  cloudRecoveryConsentText,
+  captureSessionAfterAnalyzeFailure,
+} from "./domain/analyze-error";
 
 /** Session-only user image bytes for Analyze — never persisted. */
 export interface AnalyzeImagePayload {
   /** Required when worker.image.kind === "user_upload". */
   userImageBytes?: Uint8Array;
 }
+
+/**
+ * Hybrid Analyze mode selection.
+ * - prefer_on_device: product default (SDK may cloud-fallback only when on-device unavailable).
+ * - only_in_cloud: explicit founder/user-triggered cloud recovery (never auto after kErrorUnknown).
+ */
+export type AnalyzeModeChoice = "prefer_on_device" | "only_in_cloud";
+
+export interface AnalyzeSuccess {
+  ok: true;
+  view: AiIssueProposalView;
+}
+
+export interface AnalyzeFailure {
+  ok: false;
+  error: string;
+  elapsedMs: number;
+  classification: AnalyzeErrorClassification;
+  /** Echo of requested mode — never invents inferenceSource. */
+  requestedMode: AnalyzeModeChoice;
+}
+
+export type AnalyzeResult = AnalyzeSuccess | AnalyzeFailure;
 
 /** Exported for unit tests — production Analyze uses this same resolver. */
 export async function resolveInlineImagePart(
@@ -43,36 +80,63 @@ export async function resolveInlineImagePart(
   };
 }
 
+function toInferenceMode(choice: AnalyzeModeChoice): InferenceMode {
+  return choice === "only_in_cloud"
+    ? InferenceMode.ONLY_IN_CLOUD
+    : InferenceMode.PREFER_ON_DEVICE;
+}
+
+function failureFromClassification(
+  classification: AnalyzeErrorClassification,
+  elapsedMs: number,
+  requestedMode: AnalyzeModeChoice,
+): AnalyzeFailure {
+  return {
+    ok: false,
+    error: classification.userMessage,
+    elapsedMs,
+    classification,
+    requestedMode,
+  };
+}
+
+/**
+ * Run Hybrid Analyze. Cloud recovery must pass mode: "only_in_cloud" after explicit user consent.
+ * This function never auto-switches to cloud after an on-device runtime error.
+ */
 export async function analyzeIssueWithHybridAi(
   input: WorkerCaptureInput,
   payload: AnalyzeImagePayload = {},
-): Promise<
-  | { ok: true; view: AiIssueProposalView }
-  | { ok: false; error: string; elapsedMs: number }
-> {
+  options: { mode?: AnalyzeModeChoice } = {},
+): Promise<AnalyzeResult> {
+  const requestedMode: AnalyzeModeChoice = options.mode ?? "prefer_on_device";
   const started = performance.now();
   const capture = validateWorkerCapture(input);
   if (!capture.ok) {
-    return { ok: false, error: capture.error, elapsedMs: 0 };
+    const classification = classifyInvalidProposalFailure(capture.error);
+    return failureFromClassification(classification, 0, requestedMode);
   }
 
   try {
     const { createModel } = getFirebaseServices();
     const imagePart = await resolveInlineImagePart(capture.value, payload);
+    const inferenceMode = toInferenceMode(requestedMode);
 
-    // Prefer on-device with documented cloud fallback.
-    const model = createModel(InferenceMode.PREFER_ON_DEVICE, {
+    const model = createModel(inferenceMode, {
       multimodalImage: true,
       structuredIssueJson: true,
     });
 
-    // Best-effort device init from the user gesture that triggered Analyze.
-    try {
-      await model.initializeDeviceModel(() => {
-        /* progress intentionally unused in product slice */
-      });
-    } catch {
-      // PREFER_ON_DEVICE may still fall back to cloud if on-device init fails.
+    // Best-effort device init only for hybrid/on-device modes (user-gesture Analyze).
+    if (requestedMode === "prefer_on_device") {
+      try {
+        await model.initializeDeviceModel(() => {
+          /* progress intentionally unused in product slice */
+        });
+      } catch {
+        // PREFER_ON_DEVICE may still fall back to cloud if on-device init fails / unavailable.
+        // This is SDK availability fallback — not a post-kErrorUnknown automatic retry.
+      }
     }
 
     const result = await model.generateContent([
@@ -86,24 +150,40 @@ export async function analyzeIssueWithHybridAi(
         : "";
     const rawResponseText = response.text();
     const validation = validateIssueJson(rawResponseText);
+    const elapsedMs = Math.round(performance.now() - started);
 
     if (!validation.parsed || !validation.schemaValid || !validation.value) {
-      return {
-        ok: false,
-        error: redactSensitive(
+      return failureFromClassification(
+        classifyInvalidProposalFailure(
           `Structured AI proposal invalid. missing=[${validation.missingFields.join(", ")}] types=[${validation.typeErrors.join(", ")}]`,
         ),
-        elapsedMs: Math.round(performance.now() - started),
-      };
+        elapsedMs,
+        requestedMode,
+      );
     }
 
     if (!inferenceSource) {
-      return {
-        ok: false,
-        error:
+      return failureFromClassification(
+        classifyInvalidProposalFailure(
           "SDK returned no inferenceSource. Treat as incomplete evidence; not saved.",
-        elapsedMs: Math.round(performance.now() - started),
-      };
+        ),
+        elapsedMs,
+        requestedMode,
+      );
+    }
+
+    // Explicit cloud recovery must actually report in_cloud (reject inconsistent source).
+    if (
+      requestedMode === "only_in_cloud" &&
+      inferenceSource.trim().toLowerCase() !== "in_cloud"
+    ) {
+      return failureFromClassification(
+        classifyInvalidProposalFailure(
+          `Cloud Analyze expected inferenceSource=in_cloud but SDK returned "${redactSensitive(inferenceSource)}". Not saved.`,
+        ),
+        elapsedMs,
+        requestedMode,
+      );
     }
 
     const forbidden = findForbiddenCompletionClaims(
@@ -114,11 +194,11 @@ export async function analyzeIssueWithHybridAi(
       validation.value.location,
     );
     if (forbidden) {
-      return {
-        ok: false,
-        error: forbidden,
-        elapsedMs: Math.round(performance.now() - started),
-      };
+      return failureFromClassification(
+        classifyInvalidProposalFailure(forbidden),
+        elapsedMs,
+        requestedMode,
+      );
     }
 
     const view: AiIssueProposalView = {
@@ -127,17 +207,24 @@ export async function analyzeIssueWithHybridAi(
       proposal: validation.value,
       aiSuggestedLocation: validation.value.location,
       rawResponseText,
-      elapsedMs: Math.round(performance.now() - started),
+      elapsedMs,
       worker: capture.value,
     };
 
     return { ok: true, view };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return {
-      ok: false,
-      error: redactSensitive(message),
-      elapsedMs: Math.round(performance.now() - started),
-    };
+    const classification = classifyAnalyzeError(err);
+    // Hard policy assertion for callers/tests.
+    if (mayAutoInvokeCloudAfterFailure(classification)) {
+      throw new Error("Illegal auto cloud recovery policy violation.");
+    }
+    return failureFromClassification(
+      classification,
+      Math.round(performance.now() - started),
+      requestedMode,
+    );
   }
 }
+
+/** Test helper — exposed kinds for assertions without importing internals twice. */
+export type { AnalyzeErrorKind };

@@ -60,6 +60,12 @@ function baseIssue(issueId: string, overrides: Record<string, unknown> = {}) {
     syntheticFixtureId: "synthetic-jpeg-missing-coupling",
     userImageFileName: null,
     userImageMimeType: null,
+    photoEvidenceStatus: "absent",
+    photoStoragePath: null,
+    photoContentType: null,
+    photoByteLength: null,
+    photoUploadedAt: null,
+    photoBoundIssueId: null,
     aiSuggestedLocation: "AI suggestion only",
     clientSubmissionId: issueId,
     responsiblePerson: null,
@@ -349,6 +355,83 @@ describe("GATE 4.8b firestore.judge.rules", () => {
     const batch = writeBatch(db);
     batch.set(doc(db, issuePath(VISITOR_B, issueId)), baseIssue(issueId));
     batch.set(doc(db, auditPath(VISITOR_B, issueId, issueId)), createdAudit(issueId));
+    await assertFails(batch.commit());
+  });
+
+  it("GATE 5.4C allows photo evidence update with matching audit", async () => {
+    const issueId = "photo-ready-1";
+    await seedOwnedIssue(VISITOR_A, issueId, {
+      imageProvenance: "user_upload",
+      syntheticFixtureId: null,
+      userImageFileName: "worker.jpg",
+      userImageMimeType: "image/jpeg",
+      photoEvidenceStatus: "pending",
+    });
+    const db = testEnv.authenticatedContext(VISITOR_A).firestore();
+    const eventId = "photo-req-1";
+    const path = `visitors/${VISITOR_A}/issues/${issueId}/evidence/original.jpg`;
+    const batch = writeBatch(db);
+    batch.update(doc(db, issuePath(VISITOR_A, issueId)), {
+      photoEvidenceStatus: "ready",
+      photoStoragePath: path,
+      photoContentType: "image/jpeg",
+      photoByteLength: 128,
+      photoUploadedAt: "2026-11-16T22:00:00.000Z",
+      photoBoundIssueId: issueId,
+      updatedAt: "2026-11-16T22:00:00.000Z",
+      lastAuditEventId: eventId,
+    });
+    batch.set(doc(db, auditPath(VISITOR_A, issueId, eventId)), {
+      type: "photo_evidence_updated",
+      issueId,
+      at: "2026-11-16T22:00:00.000Z",
+      previousStatus: "pending",
+      nextStatus: "ready",
+      storagePath: path,
+      contentType: "image/jpeg",
+      byteLength: 128,
+      humanConfirmed: true,
+      initiation: "human",
+      clientRequestId: eventId,
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it("GATE 5.4C rejects photo ready without bound issue id", async () => {
+    const issueId = "photo-unbound-1";
+    await seedOwnedIssue(VISITOR_A, issueId, {
+      imageProvenance: "user_upload",
+      syntheticFixtureId: null,
+      userImageFileName: "worker.jpg",
+      userImageMimeType: "image/jpeg",
+      photoEvidenceStatus: "pending",
+    });
+    const db = testEnv.authenticatedContext(VISITOR_A).firestore();
+    const eventId = "photo-bad-1";
+    const batch = writeBatch(db);
+    batch.update(doc(db, issuePath(VISITOR_A, issueId)), {
+      photoEvidenceStatus: "ready",
+      photoStoragePath: `visitors/${VISITOR_A}/issues/${issueId}/evidence/original.jpg`,
+      photoContentType: "image/jpeg",
+      photoByteLength: 128,
+      photoUploadedAt: "2026-11-16T22:00:00.000Z",
+      photoBoundIssueId: "other-issue",
+      updatedAt: "2026-11-16T22:00:00.000Z",
+      lastAuditEventId: eventId,
+    });
+    batch.set(doc(db, auditPath(VISITOR_A, issueId, eventId)), {
+      type: "photo_evidence_updated",
+      issueId,
+      at: "2026-11-16T22:00:00.000Z",
+      previousStatus: "pending",
+      nextStatus: "ready",
+      storagePath: `visitors/${VISITOR_A}/issues/${issueId}/evidence/original.jpg`,
+      contentType: "image/jpeg",
+      byteLength: 128,
+      humanConfirmed: true,
+      initiation: "human",
+      clientRequestId: eventId,
+    });
     await assertFails(batch.commit());
   });
 });

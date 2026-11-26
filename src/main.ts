@@ -15,9 +15,13 @@ import {
   type DeviceModelInitResult,
   type InferenceTestResult,
 } from "./ai-test";
+import { ensureDemoSampleIssues } from "./demo-sample-init";
+import { formatConfiguredProjectLabel } from "./domain/firestore-load-honesty";
 import { initializeGate41Ui } from "./gate41-ui";
 import { initializeGate42Ui } from "./gate42-ui";
+import { initializeHomeUi } from "./home-ui";
 import { initializeProductShell } from "./shell";
+import { initializeShellChromeUi } from "./shell-chrome-ui";
 
 const resultsEl = document.querySelector<HTMLPreElement>("#results");
 const diagnosticsEl = document.querySelector<HTMLDListElement>("#diagnostics");
@@ -236,12 +240,10 @@ function showConfigError(missing: string[]): void {
   if (!configStatusEl) {
     return;
   }
-  configStatusEl.className = "error";
+  configStatusEl.className = "error topbar-system";
   configStatusEl.innerHTML = `
-    <p><strong>Firebase configuration missing</strong></p>
-    <p>Copy <code>.env.example</code> to <code>.env.local</code> and set founder-provided values.</p>
+    <p><strong>Configuration missing</strong></p>
     <p>Missing keys: <code>${missing.join(", ")}</code></p>
-    <p>Tests are disabled until configuration is present. No mock responses will be returned.</p>
   `;
 }
 
@@ -249,22 +251,19 @@ function showConfigOk(projectId: string): void {
   if (!configStatusEl) {
     return;
   }
-  configStatusEl.className = "ok config-status-compact";
+  configStatusEl.className = "ok config-status-compact topbar-system";
   const debugNote = isLocalhost()
-    ? "App Check debug provider enabled for localhost. Register the console debug token in Firebase Console before cloud tests."
-    : "Production App Check path (reCAPTCHA Enterprise). Debug token is not enabled.";
+    ? "App Check debug provider enabled for localhost. Project id is configuration only — not a live Firestore health check."
+    : "Production App Check (reCAPTCHA Enterprise). Project id is configuration only — not a live Firestore health check.";
   configStatusEl.replaceChildren();
   const details = document.createElement("details");
   details.className = "tech-details";
   const summary = document.createElement("summary");
-  summary.textContent = `Firebase ready · ${projectId}`;
+  // GATE 5.4C-R2: never present projectId as proof of an active backend connection.
+  summary.textContent = formatConfiguredProjectLabel(projectId);
   const note = document.createElement("p");
   note.textContent = debugNote;
-  const hint = document.createElement("p");
-  hint.className = "section-note";
-  hint.textContent =
-    "Routine App Check and project details. Expand only when needed. Errors and security warnings stay visible above the fold.";
-  details.append(summary, note, hint);
+  details.append(summary, note);
   configStatusEl.append(details);
 }
 
@@ -301,20 +300,35 @@ function bootstrap(): void {
         persistence.mode === "visitor"
           ? " Persistence: visitor-scoped judge emulators (Anonymous Auth)."
           : " Persistence: legacy Firestore emulator (flat issues/).";
-      writeResults(
-        `Ready. Product workspaces: Capture Issue and Issue Board.${persistNote} Hybrid SDK Diagnostics A–K available when expanded. No automatic inference.`,
-      );
+      // Mount UI listeners before demo sample ensure so issues-changed refreshes apply.
       initializeProductShell();
       initializeGate41Ui();
       initializeGate42Ui();
+      initializeHomeUi();
+      initializeShellChromeUi();
+      const demoInit = await ensureDemoSampleIssues();
+      const demoNote = demoInit.ok
+        ? demoInit.skipped
+          ? ` Demo samples: skipped (${demoInit.reason}).`
+          : ` Demo samples: ensured ${demoInit.createdOrEnsured.length} synthetic records.`
+        : ` Demo samples: failed (${demoInit.error}).`;
+      writeResults(
+        `Ready. Product workspaces: Capture Issue and Issue Board.${persistNote}${demoNote} Hybrid SDK Diagnostics A–K available when expanded. No automatic inference.`,
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (configStatusEl) {
-        configStatusEl.className = "error";
+        configStatusEl.className = "error topbar-system";
         configStatusEl.innerHTML = `<p><strong>Initialization failed</strong></p><p>${message}</p>`;
       }
       writeResults(`Initialization failed: ${message}`);
       setBusy(true);
+      // Still paint truthful chrome where possible (status may show not-ready).
+      try {
+        initializeShellChromeUi();
+      } catch {
+        // ignore secondary chrome init failures
+      }
     }
   })();
 

@@ -36,8 +36,48 @@ export function visualKeyForScenario(scenarioId: ScenarioId): string {
   return SCENARIO_VISUAL_KEYS[scenarioId];
 }
 
-const FIXTURE_WIDTH = 640;
-const FIXTURE_HEIGHT = 360;
+const FIXTURE_WIDTH = 960;
+const FIXTURE_HEIGHT = 540;
+
+/** Photorealistic synthetic demo photos (AI-generated). See public/demo-assets/PROVENANCE.md */
+const PHOTO_FIXTURE_ASSETS: Partial<Record<ScenarioId, string>> = {
+  "missing-pipe-coupling": "/demo-assets/missing-pipe-coupling.jpg",
+  "area-inaccessible": "/demo-assets/area-inaccessible.jpg",
+};
+
+const photoBitmapCache = new Map<string, HTMLImageElement>();
+
+function loadDemoPhoto(src: string): Promise<HTMLImageElement> {
+  const cached = photoBitmapCache.get(src);
+  if (cached?.complete && cached.naturalWidth > 0) {
+    return Promise.resolve(cached);
+  }
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      photoBitmapCache.set(src, img);
+      resolve(img);
+    };
+    img.onerror = () =>
+      reject(new Error(`Failed to load demo illustration asset: ${src}`));
+    img.src = src;
+  });
+}
+
+function paintCoverImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  w: number,
+  h: number,
+): void {
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * scale;
+  const dh = img.naturalHeight * scale;
+  const dx = (w - dw) / 2;
+  const dy = (h - dh) / 2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
 
 function paintSyntheticBanner(
   ctx: CanvasRenderingContext2D,
@@ -294,19 +334,10 @@ function drawFixture(
   drawDemoScenario(ctx, scenarioId, w, h);
 }
 
-async function encodeCanvas(
-  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+async function canvasToEncoded(
+  canvas: HTMLCanvasElement,
   mimeType: FixtureMime,
 ): Promise<{ dataUrl: string; inline: InlineDataPart; byteLength: number }> {
-  const canvas = document.createElement("canvas");
-  canvas.width = FIXTURE_WIDTH;
-  canvas.height = FIXTURE_HEIGHT;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("Canvas 2D context unavailable; cannot build synthetic fixture.");
-  }
-  draw(ctx, canvas.width, canvas.height);
-
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (result) => {
@@ -317,7 +348,7 @@ async function encodeCanvas(
         resolve(result);
       },
       mimeType,
-      mimeType === "image/jpeg" ? 0.92 : undefined,
+      mimeType === "image/jpeg" ? 0.9 : undefined,
     );
   });
 
@@ -339,7 +370,6 @@ async function encodeCanvas(
     throw new Error("Synthetic fixture base64 payload missing.");
   }
 
-  // Approximate decoded byte length from base64 (without padding).
   const padding = (base64.match(/=+$/) || [""])[0].length;
   const byteLength = Math.floor((base64.length * 3) / 4) - padding;
 
@@ -355,6 +385,60 @@ async function encodeCanvas(
   };
 }
 
+async function encodeCanvas(
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  mimeType: FixtureMime,
+): Promise<{ dataUrl: string; inline: InlineDataPart; byteLength: number }> {
+  const canvas = document.createElement("canvas");
+  canvas.width = FIXTURE_WIDTH;
+  canvas.height = FIXTURE_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Canvas 2D context unavailable; cannot build synthetic fixture.");
+  }
+  draw(ctx, canvas.width, canvas.height);
+  return canvasToEncoded(canvas, mimeType);
+}
+
+async function encodePhotoFixture(
+  scenarioId: ScenarioId,
+  mimeType: FixtureMime,
+): Promise<{ dataUrl: string; inline: InlineDataPart; byteLength: number }> {
+  const src = PHOTO_FIXTURE_ASSETS[scenarioId];
+  if (!src) {
+    throw new Error(`No photo asset mapped for scenario ${scenarioId}`);
+  }
+  const img = await loadDemoPhoto(src);
+  const canvas = document.createElement("canvas");
+  canvas.width = FIXTURE_WIDTH;
+  canvas.height = FIXTURE_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Canvas 2D context unavailable; cannot build photo fixture.");
+  }
+  paintCoverImage(ctx, img, canvas.width, canvas.height);
+  // No intrusive on-photo overlay — disclosure lives in Sample chips, captions,
+  // detail provenance, and Hybrid prompt context (see scenarios.ts).
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.font = "10px sans-serif";
+  ctx.fillText(`scene:${visualKeyForScenario(scenarioId)}`, 16, canvas.height - 14);
+  return canvasToEncoded(canvas, mimeType);
+}
+
+async function encodeFixture(
+  fixtureId: FixtureId,
+  mimeType: FixtureMime,
+): Promise<{ dataUrl: string; inline: InlineDataPart; byteLength: number }> {
+  const scenarioId = tryScenarioIdFromFixtureId(fixtureId);
+  if (scenarioId && PHOTO_FIXTURE_ASSETS[scenarioId]) {
+    return encodePhotoFixture(scenarioId, mimeType);
+  }
+  return encodeCanvas(
+    (ctx, w, h) => drawFixture(ctx, fixtureId, w, h),
+    mimeType,
+  );
+}
+
 const partCache = new Map<FixtureId, InlineDataPart>();
 const previewCache = new Map<FixtureId, string>();
 
@@ -366,10 +450,7 @@ export async function getFixtureInlinePart(
     return cached;
   }
   const mime = mimeFromFixtureId(fixtureId);
-  const encoded = await encodeCanvas(
-    (ctx, w, h) => drawFixture(ctx, fixtureId, w, h),
-    mime,
-  );
+  const encoded = await encodeFixture(fixtureId, mime);
   partCache.set(fixtureId, encoded.inline);
   previewCache.set(fixtureId, encoded.dataUrl);
   return encoded.inline;
@@ -390,6 +471,17 @@ export async function getFixturePreviewDataUrl(
   return dataUrl;
 }
 
+/** True when preview/payload share the same cached encoding for a fixture. */
+export function fixturePreviewMatchesInlineCache(fixtureId: FixtureId): boolean {
+  const preview = previewCache.get(fixtureId);
+  const inline = partCache.get(fixtureId);
+  if (!preview || !inline?.inlineData?.data) {
+    return false;
+  }
+  const base64 = preview.split(",")[1];
+  return Boolean(base64 && base64 === inline.inlineData.data);
+}
+
 export async function getFixtureImageMeta(fixtureId: FixtureId): Promise<{
   fixtureId: FixtureId;
   mimeType: FixtureMime;
@@ -398,13 +490,11 @@ export async function getFixtureImageMeta(fixtureId: FixtureId): Promise<{
   hasJpegSoi: boolean;
   hasPngSignature: boolean;
   validSignature: boolean;
+  photoBacked: boolean;
 }> {
   const mime = mimeFromFixtureId(fixtureId);
   const scenarioId = tryScenarioIdFromFixtureId(fixtureId);
-  const encoded = await encodeCanvas(
-    (ctx, w, h) => drawFixture(ctx, fixtureId, w, h),
-    mime,
-  );
+  const encoded = await encodeFixture(fixtureId, mime);
   const raw = atob(encoded.inline.inlineData.data);
   const bytes = Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
   const valid = validateEncodedImageBytes(mime, bytes);
@@ -416,6 +506,7 @@ export async function getFixtureImageMeta(fixtureId: FixtureId): Promise<{
     hasJpegSoi: mime === "image/jpeg" && valid,
     hasPngSignature: mime === "image/png" && valid,
     validSignature: valid,
+    photoBacked: Boolean(scenarioId && PHOTO_FIXTURE_ASSETS[scenarioId]),
   };
 }
 

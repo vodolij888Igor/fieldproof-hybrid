@@ -33,12 +33,47 @@ export function displayBooleanFlag(
   emptyLabel = "Not specified",
 ): string {
   if (value === true) {
-    return "true";
+    return "Yes";
   }
   if (value === false) {
-    return "false";
+    return "No";
   }
   return emptyLabel;
+}
+
+/** Human-friendly timestamp for detail/audit UI. Preserves raw ISO when unparseable. */
+export function displayTimestamp(
+  value: string | null | undefined,
+  emptyLabel: "Not specified" | "Unknown" = "Unknown",
+): string {
+  const raw = displayOptionalText(value, emptyLabel);
+  if (raw === emptyLabel) {
+    return raw;
+  }
+  const parsed = Date.parse(raw);
+  if (Number.isNaN(parsed)) {
+    return raw;
+  }
+  // Contest UI uses explicit English locale for consistent founder/judge review.
+  return new Date(parsed).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+/** Readable audit event type for timeline headings. */
+export function displayAuditEventType(type: string | null | undefined): string {
+  const raw = displayOptionalText(type, "Unknown");
+  if (raw === "Unknown") {
+    return raw;
+  }
+  const labels: Record<string, string> = {
+    issue_created: "Issue created",
+    issue_metadata_updated: "Ownership / readiness updated",
+    status_transition: "Status transition",
+    photo_evidence_updated: "Photo evidence updated",
+  };
+  return labels[raw] ?? raw.replaceAll("_", " ");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -153,6 +188,19 @@ export function issueDetailFields(issue: StoredIssue): DetailField[] {
       value: displayOptionalText(issue.imageProvenance),
     },
     {
+      label: "Evidence availability",
+      value:
+        issue.imageProvenance === "synthetic_fixture"
+          ? "Synthetic demo image (sample fixture preview — not original field evidence)"
+          : issue.imageProvenance === "user_upload"
+            ? issue.photoEvidenceStatus === "ready"
+              ? "Worker photo stored in Firebase Storage (Firestore holds reference only)"
+              : issue.photoEvidenceStatus == null
+                ? "Photo not stored — historical metadata-only record"
+                : `Worker photo status: ${issue.photoEvidenceStatus}`
+            : "Not specified",
+    },
+    {
       label: "Synthetic fixture",
       value: displayOptionalText(issue.syntheticFixtureId),
     },
@@ -165,16 +213,28 @@ export function issueDetailFields(issue: StoredIssue): DetailField[] {
       value: displayOptionalText(issue.userImageMimeType),
     },
     {
+      label: "Photo evidence status",
+      value: displayOptionalText(issue.photoEvidenceStatus),
+    },
+    {
+      label: "Photo Storage path",
+      value: displayOptionalText(issue.photoStoragePath),
+    },
+    {
+      label: "Photo bound issue id",
+      value: displayOptionalText(issue.photoBoundIssueId),
+    },
+    {
       label: "AI suggested location (not authoritative)",
       value: displayOptionalText(issue.aiSuggestedLocation),
     },
     {
       label: "Created at",
-      value: displayOptionalText(issue.createdAt, "Unknown"),
+      value: displayTimestamp(issue.createdAt, "Unknown"),
     },
     {
       label: "Updated at",
-      value: displayOptionalText(issue.updatedAt, "Unknown"),
+      value: displayTimestamp(issue.updatedAt, "Unknown"),
     },
   ];
 }
@@ -188,8 +248,8 @@ export function formatIssueDetailLines(issue: StoredIssue): string[] {
 export function auditEventFields(event: StoredAuditEvent): DetailField[] {
   const fields: DetailField[] = [
     { label: "Event ID", value: event.id },
-    { label: "Type", value: displayOptionalText(event.type, "Unknown") },
-    { label: "At", value: displayOptionalText(event.at, "Unknown") },
+    { label: "Type", value: displayAuditEventType(event.type) },
+    { label: "At", value: displayTimestamp(event.at, "Unknown") },
     {
       label: "inferenceSource",
       value: displayOptionalText(event.inferenceSource, "Unknown"),
@@ -205,7 +265,13 @@ export function auditEventFields(event: StoredAuditEvent): DetailField[] {
   ];
   const extraKeys = Object.keys(event.extraFields).sort();
   for (const key of extraKeys) {
-    fields.push({ label: key, value: event.extraFields[key] });
+    const value = event.extraFields[key];
+    const isTimeLike =
+      /at|time|date/i.test(key) || /^\d{4}-\d{2}-\d{2}T/.test(value);
+    fields.push({
+      label: key,
+      value: isTimeLike ? displayTimestamp(value) : value,
+    });
   }
   return fields;
 }

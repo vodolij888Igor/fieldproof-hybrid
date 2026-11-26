@@ -8,591 +8,1128 @@
   <body>
     <a class="skip-link" href="#workspace-root">Skip to main content</a>
 
-    <header class="app-header" role="banner">
-      <div class="app-header-inner">
-        <div class="brand-block">
-          <p class="brand-eyebrow">AI-Powered Field Work &amp; Exception Control</p>
-          <h1 class="brand-title">FieldProof Hybrid</h1>
-          <p class="brand-tagline">No unfinished work gets forgotten.</p>
+    <div class="app-shell">
+      <aside class="app-sidebar" aria-label="Product navigation">
+        <div class="sidebar-brand">
+          <img
+            class="brand-mark"
+            src="/approved-home/brand-mark.png"
+            width="52"
+            height="52"
+            alt=""
+            aria-hidden="true"
+          />
+          <div class="brand-copy">
+            <h1 class="brand-title">
+              <span class="brand-title-strong">FieldProof</span>
+              <span class="brand-title-soft">Hybrid</span>
+            </h1>
+            <p class="brand-tagline">AI field operations<br />for construction</p>
+          </div>
         </div>
-        <p class="brand-summary">
-          Capture site exceptions with genuine Firebase AI Logic Hybrid,
-          then confirm and track unfinished work through an explicit human
-          lifecycle. AI proposes. People decide.
-        </p>
-      </div>
-    </header>
 
-    <nav class="app-nav" aria-label="Primary">
-      <div class="app-nav-inner" role="tablist" aria-label="Product workspaces">
-        <button
-          type="button"
-          class="nav-tab"
-          id="nav-capture"
-          role="tab"
-          aria-selected="true"
-          aria-controls="workspace-capture"
-          data-workspace="capture"
-        >
-          Capture Issue
-        </button>
-        <button
-          type="button"
-          class="nav-tab"
-          id="nav-board"
-          role="tab"
-          aria-selected="false"
-          aria-controls="workspace-board"
-          data-workspace="board"
-        >
-          Issue Board
-        </button>
-        <button
-          type="button"
-          class="nav-tab nav-tab-secondary"
-          id="nav-diagnostics"
-          role="tab"
-          aria-selected="false"
-          aria-controls="workspace-diagnostics"
-          data-workspace="diagnostics"
-        >
-          Hybrid SDK Diagnostics
-        </button>
-      </div>
-    </nav>
-
-    <main id="workspace-root">
-      <section id="config-status" aria-live="polite"></section>
-
-      <!-- CAPTURE WORKSPACE: preserve all gate41 DOM IDs -->
-      <div
-        id="workspace-capture"
-        class="workspace"
-        role="tabpanel"
-        aria-labelledby="nav-capture"
-        data-workspace-panel="capture"
-      >
-        <section id="gate41" class="gate41 product-panel" aria-labelledby="gate41-heading">
-          <header class="panel-header">
-            <p class="panel-kicker">Primary workflow · Step 1</p>
-            <h2 id="gate41-heading">Capture Issue</h2>
-            <p class="section-note panel-lead">
-              Attach a JPEG/PNG, describe what you observe, then Analyze.
-              AI returns an unverified proposal — nothing is saved until you Confirm.
-            </p>
-          </header>
-
-          <p id="gate41-persistence" class="banner" data-kind="info"></p>
-
-          <div class="capture-evidence-card form-grid capture-grid">
-            <label>
-              Worker note
-              <textarea
-                id="gate41-note"
-                rows="2"
-                placeholder="Describe what you observe on site — any trade or general construction exception…"
-              ></textarea>
-            </label>
-            <label>
-              Location (worker authoritative)
-              <input
-                id="gate41-location"
-                type="text"
-                placeholder='e.g. "Level 2 corridor" or leave blank for unknown'
-              />
-            </label>
-            <label>
-              Field image (JPEG or PNG)
-              <input
-                id="gate41-user-image"
-                type="file"
-                accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-              />
-            </label>
-            <figure id="gate41-user-preview-wrap" class="user-image-preview" hidden>
-              <img
-                id="gate41-user-preview"
-                alt="Selected field image preview"
-                width="640"
-                height="360"
-              />
-              <figcaption id="gate41-user-image-meta"></figcaption>
-              <button type="button" id="gate41-remove-image" class="secondary">
-                Remove Image
-              </button>
-            </figure>
-            <input type="hidden" id="gate41-fixture" value="" />
-            <p id="gate41-attachment-hint" class="section-note capture-attachment-hint">
-              No active image. Select a JPEG/PNG above, or optionally load a demo
-              example below.
-            </p>
-            <div class="capture-analyze-row">
-              <button type="button" id="gate41-analyze" disabled>
-                Analyze with AI
-              </button>
-              <p class="section-note capture-analyze-hint">
-                Primary action — AI returns an unverified proposal. Nothing is saved
-                until you explicitly confirm.
-              </p>
-            </div>
-            <details class="tech-details hybrid-privacy-note" id="gate41-hybrid-privacy">
-              <summary>Hybrid AI privacy note</summary>
-              <p class="section-note">
-                Hybrid AI may process your image on-device or in the cloud, depending
-                on availability. Uploaded images are used for this analysis request
-                only and are not stored as persisted photo evidence.
-              </p>
-            </details>
-          </div>
-
-          <details id="gate41-demo" class="demo-examples">
-            <summary>Try a Demo Example</summary>
-            <p class="section-note">
-              Optional synthetic illustrations only. They demonstrate the
-              workflow — they do not define or limit what you can capture.
-              Explicitly load an example to fill the form; browsing alone will
-              not overwrite your note or location.
-            </p>
-            <p class="synthetic-badge">
-              SYNTHETIC DEMO DATA — not a real project photo or site record
-            </p>
-            <label>
-              Demo example
-              <select id="gate41-scenario">
-                <option value="missing-pipe-coupling">
-                  Missing Pipe Coupling
-                </option>
-                <option value="area-inaccessible">Area Inaccessible</option>
-                <option value="damaged-fitting">Damaged Fitting</option>
-              </select>
-            </label>
-            <label>
-              Demo image format
-              <select id="gate41-mime">
-                <option value="image/jpeg">JPEG</option>
-                <option value="image/png">PNG</option>
-              </select>
-            </label>
-            <figure class="scenario-preview">
-              <img
-                id="gate41-preview"
-                alt="Synthetic demo example preview"
-                width="640"
-                height="360"
-              />
-              <figcaption id="gate41-scenario-summary"></figcaption>
-            </figure>
-            <div class="button-row capture-sample-row">
-              <button type="button" id="gate41-load-sample">
-                Load Example
-              </button>
-              <button type="button" id="gate41-clear-demo" class="secondary">
-                Clear demo attachment
-              </button>
-            </div>
-          </details>
-
-          <p id="gate41-status" class="banner" data-kind="info" role="status"></p>
-
-          <button
-            type="button"
-            id="gate41-e2e-test-proposal"
-            class="secondary"
-            hidden
-          >
-            Inject TEST PROPOSAL — NOT AI INFERENCE
-          </button>
-
-          <div id="gate41-proposal" class="proposal-panel" hidden>
-            <p id="gate41-proposal-badge" class="proposal-badge" data-kind="ai">
-              AI PROPOSAL — unverified · human review required
-            </p>
-            <h3 id="gate41-proposal-heading">Human review — AI proposal (unverified)</h3>
-            <dl class="meta">
-              <dt>Inference source</dt>
-              <dd>
-                <span id="gate41-inference-source" class="inference-chip">—</span>
-              </dd>
-              <dt>Worker location (authoritative)</dt>
-              <dd>Taken from the capture form above; not overwritten by AI.</dd>
-              <dt>AI suggested location (ignored on confirm)</dt>
-              <dd id="gate41-ai-location">—</dd>
-            </dl>
-
-            <label>
-              Title <span class="tag">AI editable</span>
-              <input id="gate41-title" type="text" />
-            </label>
-            <label>
-              Description <span class="tag">AI editable</span>
-              <textarea id="gate41-description" rows="3"></textarea>
-            </label>
-            <label>
-              Category <span class="tag">AI editable</span>
-              <input id="gate41-category" type="text" />
-            </label>
-            <label class="checkbox">
-              <input id="gate41-blocker" type="checkbox" />
-              Blocker suggestion <span class="tag">AI editable</span>
-            </label>
-            <label>
-              Suggested next action <span class="tag">AI editable</span>
-              <textarea id="gate41-next-action" rows="2"></textarea>
-            </label>
-
-            <div class="button-row">
-              <button type="button" id="gate41-confirm" disabled>
-                Confirm and Save
-              </button>
-              <button type="button" id="gate41-reject" class="danger-outline" disabled>
-                Reject Proposal
-              </button>
-            </div>
-          </div>
-
-          <div id="gate41-saved" class="saved-panel" hidden>
-            <h3>Last saved issue</h3>
-            <p class="section-note">
-              Live persisted status from Firestore (emulator in this demo). Use
-              Issue Board for the full list, filters, lifecycle, and audit history.
-            </p>
-            <pre id="gate41-saved-pre"></pre>
-            <button type="button" id="gate41-reload" class="secondary">
-              Reload saved issue
+        <nav class="sidebar-nav" aria-label="Primary">
+          <div class="sidebar-nav-group" role="tablist" aria-label="Product workspaces">
+            <button
+              type="button"
+              class="nav-tab"
+              id="nav-home"
+              role="tab"
+              aria-selected="true"
+              aria-controls="workspace-home"
+              data-workspace="home"
+            >
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-8.5z" />
+                </svg>
+              </span>
+              Home
             </button>
-            <p
-              id="gate41-reload-status"
-              class="banner reload-status"
-              data-kind="info"
-              role="status"
-              aria-live="polite"
-            ></p>
-            <p class="inline-nav-hint">
-              After save, open
-              <button type="button" class="text-link" data-workspace-jump="board">
-                Issue Board
-              </button>
-              to track unfinished work.
-            </p>
+            <button
+              type="button"
+              class="nav-tab"
+              id="nav-capture"
+              role="tab"
+              aria-selected="false"
+              aria-controls="workspace-capture"
+              data-workspace="capture"
+            >
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M4 7h4l2-2h4l2 2h4v12H4V7z" />
+                  <circle cx="12" cy="13" r="3.2" />
+                </svg>
+              </span>
+              Capture Issue
+            </button>
+            <button
+              type="button"
+              class="nav-tab"
+              id="nav-board"
+              role="tab"
+              aria-selected="false"
+              aria-controls="workspace-board"
+              data-workspace="board"
+            >
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <rect x="3.5" y="4.5" width="7" height="7" rx="1.2" />
+                  <rect x="13.5" y="4.5" width="7" height="7" rx="1.2" />
+                  <rect x="3.5" y="13.5" width="7" height="6" rx="1.2" />
+                  <rect x="13.5" y="13.5" width="7" height="6" rx="1.2" />
+                </svg>
+              </span>
+              Issue Board
+            </button>
+            <button
+              type="button"
+              class="nav-tab"
+              id="nav-diagnostics"
+              role="tab"
+              aria-selected="false"
+              aria-controls="workspace-diagnostics"
+              data-workspace="diagnostics"
+            >
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M3.5 12h3.2l1.8-4.5 2.8 9 2.1-4.5H20.5" />
+                </svg>
+              </span>
+              Diagnostics
+            </button>
           </div>
-        </section>
-      </div>
+        </nav>
 
-      <!-- BOARD + DETAIL + LIFECYCLE WORKSPACE: preserve all gate42/gate44 IDs -->
-      <div
-        id="workspace-board"
-        class="workspace"
-        role="tabpanel"
-        aria-labelledby="nav-board"
-        data-workspace-panel="board"
-        hidden
-      >
-        <section id="gate42" class="gate42 product-panel" aria-labelledby="gate42-heading">
-          <header class="panel-header">
-            <p class="panel-kicker">Primary workflow · Step 2</p>
-            <h2 id="gate42-heading">Issue Board</h2>
-            <p class="section-note">
-              Track unfinished work, filter by status or owner, then open a
-              record to update ownership, readiness, and human-controlled status.
-              AI never verifies, completes, closes, or reopens work.
-            </p>
-          </header>
+        <div class="sidebar-project" aria-label="Workspace">
+          <p class="sidebar-section-label">Workspace</p>
+          <div class="sidebar-project-btn sidebar-workspace-label" role="status">
+            <span class="nav-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M4 20V9l8-5 8 5v11" />
+                <path d="M9 20v-6h6v6" />
+              </svg>
+            </span>
+            <span class="sidebar-project-copy">
+              <strong>Demo Workspace</strong>
+              <em>Single workspace · no project switcher</em>
+            </span>
+          </div>
+        </div>
 
-          <p id="gate42-status" class="banner" data-kind="info" role="status" aria-live="polite"></p>
+        <div class="sidebar-ready" id="sidebar-ready" aria-live="polite" aria-label="System status">
+          <span class="sidebar-ready-dot" id="sidebar-ready-dot" aria-hidden="true"></span>
+          <div class="sidebar-ready-copy">
+            <p class="sidebar-ready-title" id="sidebar-ready-title">Checking…</p>
+            <p class="sidebar-ready-meta" id="sidebar-ready-meta">Waiting for runtime status</p>
+          </div>
+          <span
+            class="sidebar-ready-info"
+            id="sidebar-ready-info"
+            title="Status reflects observed Auth/Firestore runtime only."
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" />
+              <path d="M12 11v5M12 8.2h.01" />
+            </svg>
+          </span>
+        </div>
+      </aside>
 
-          <div class="board-layout">
-            <div class="board-column">
-              <div class="board-toolbar">
-                <label>
-                  Status
-                  <select id="gate42-filter-status"></select>
-                </label>
-                <label>
-                  Blocker
-                  <select id="gate42-filter-blocker">
-                    <option value="ALL">All</option>
-                    <option value="YES">Blocker only</option>
-                    <option value="NO">Non-blocker only</option>
-                  </select>
-                </label>
-                <label>
-                  Responsible
-                  <select id="gate42-filter-responsible"></select>
-                </label>
-                <button type="button" id="gate42-refresh" class="secondary">
-                  Refresh board
+      <div class="app-main">
+        <header class="workspace-topbar">
+          <div class="topbar-main">
+            <div class="topbar-copy">
+              <p class="topbar-kicker" id="page-kicker">Primary workflow</p>
+              <h2 class="topbar-title" id="page-title">Capture Issue</h2>
+              <p class="topbar-subtitle" id="page-subtitle">
+                Attach field evidence, describe the observation, then request an unverified AI proposal.
+              </p>
+            </div>
+            <div class="topbar-tools" aria-label="Workspace tools">
+              <div class="topbar-search-wrap">
+                <form
+                  class="topbar-search"
+                  id="global-search-form"
+                  role="search"
+                  aria-label="Search your issues"
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <circle cx="11" cy="11" r="6.5" />
+                    <path d="m16 16 4 4" />
+                  </svg>
+                  <input
+                    id="global-issue-search"
+                    name="q"
+                    type="search"
+                    placeholder="Search issues or locations…"
+                    autocomplete="off"
+                    spellcheck="false"
+                    enterkeyhint="search"
+                    aria-controls="global-search-results"
+                    aria-autocomplete="list"
+                  />
+                  <button
+                    type="submit"
+                    class="topbar-search-submit"
+                    id="global-search-submit"
+                    title="Search issues (Ctrl+K focuses this field)"
+                  >
+                    Search
+                  </button>
+                </form>
+                <div
+                  id="global-search-results"
+                  class="topbar-search-results"
+                  role="listbox"
+                  aria-label="Issue search results"
+                  hidden
+                ></div>
+              </div>
+              <div
+                class="topbar-profile"
+                role="status"
+                aria-label="Signed-in identity"
+                title="Anonymous Auth guest session — no account menu"
+              >
+                <span class="topbar-avatar" aria-hidden="true">GV</span>
+                <span class="topbar-profile-name">Guest Visitor</span>
+              </div>
+            </div>
+          </div>
+          <section id="config-status" class="topbar-system" aria-live="polite"></section>
+        </header>
+
+        <main id="workspace-root">
+          <!-- HOME WORKSPACE -->
+          <div
+            id="workspace-home"
+            class="workspace"
+            role="tabpanel"
+            aria-labelledby="nav-home"
+            data-workspace-panel="home"
+          >
+            <section class="product-surface home-shell" aria-labelledby="home-heading">
+              <header class="panel-header sr-only">
+                <h2 id="home-heading">Home</h2>
+              </header>
+
+              <section class="home-hero" aria-labelledby="home-hero-title">
+                <div class="home-hero-copy">
+                  <h3 id="home-hero-title" class="home-hero-title">Keep field work on track</h3>
+                  <p class="home-hero-lead">
+                    Capture issues, get AI assistance, and make sure everything gets finished.
+                  </p>
+                  <ul class="home-hero-benefits">
+                    <li>
+                      <span class="home-check" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
+                          <path d="m5 12.5 4.2 4.2L19 7.5" />
+                        </svg>
+                      </span>
+                      Report field issues in seconds
+                    </li>
+                    <li>
+                      <span class="home-check" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
+                          <path d="m5 12.5 4.2 4.2L19 7.5" />
+                        </svg>
+                      </span>
+                      Get smart AI suggestions
+                    </li>
+                    <li>
+                      <span class="home-check" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
+                          <path d="m5 12.5 4.2 4.2L19 7.5" />
+                        </svg>
+                      </span>
+                      Track and resolve to completion
+                    </li>
+                  </ul>
+                </div>
+                <div class="home-hero-visual" aria-hidden="true">
+                  <img
+                    class="home-hero-photo"
+                    src="/approved-home/hero-approved-worker.jpg"
+                    alt=""
+                    width="960"
+                    height="540"
+                    loading="eager"
+                    decoding="async"
+                  />
+                </div>
+              </section>
+
+              <div class="home-feature-grid">
+                <button type="button" class="home-feature-card" data-workspace-jump="capture">
+                  <span class="home-feature-copy">
+                    <span class="home-feature-ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M4 7h4l2-2h4l2 2h4v12H4V7z" />
+                        <circle cx="12" cy="13" r="3.2" />
+                      </svg>
+                    </span>
+                    <strong>Capture Issue</strong>
+                    <em>Take a photo, describe the problem, and get an AI draft.</em>
+                  </span>
+                  <span class="home-feature-media" aria-hidden="true">
+                    <img src="/approved-home/capture-card-photo.png" alt="" loading="lazy" decoding="async" />
+                  </span>
+                  <span class="home-feature-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </span>
+                </button>
+
+                <button type="button" class="home-feature-card" data-workspace-jump="board">
+                  <span class="home-feature-copy">
+                    <span class="home-feature-ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <rect x="3.5" y="4.5" width="7" height="7" rx="1.2" />
+                        <rect x="13.5" y="4.5" width="7" height="7" rx="1.2" />
+                        <rect x="3.5" y="13.5" width="7" height="6" rx="1.2" />
+                        <rect x="13.5" y="13.5" width="7" height="6" rx="1.2" />
+                      </svg>
+                    </span>
+                    <strong>Issue Board</strong>
+                    <em>See all open issues, who owns them, and what's next.</em>
+                  </span>
+                  <span class="home-feature-media" aria-hidden="true">
+                    <img src="/approved-home/board-card-photo.png" alt="" loading="lazy" decoding="async" />
+                  </span>
+                  <span class="home-feature-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </span>
+                </button>
+
+                <button type="button" class="home-feature-card home-feature-card--diagnostics" data-workspace-jump="diagnostics">
+                  <span class="home-feature-copy">
+                    <span class="home-feature-ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M3.5 12h3.2l1.8-4.5 2.8 9 2.1-4.5H20.5" />
+                      </svg>
+                    </span>
+                    <strong>Diagnostics</strong>
+                    <em>Check AI connection and system status.</em>
+                  </span>
+                  <span class="home-feature-media" aria-hidden="true">
+                    <img src="/approved-home/diagnostics-card-photo.png" alt="" loading="lazy" decoding="async" />
+                  </span>
+                  <span class="home-feature-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </span>
                 </button>
               </div>
 
-              <div id="gate42-list" class="issue-list" aria-label="Issue board"></div>
-              <p id="gate42-empty" class="banner" data-kind="info" hidden></p>
-            </div>
+              <section class="home-how" aria-labelledby="home-how-heading">
+                <h3 id="home-how-heading" class="home-how-heading">HOW IT WORKS</h3>
+                <ol class="home-how-steps">
+                  <li class="home-how-step">
+                    <span class="home-how-num" aria-hidden="true">1</span>
+                    <span class="home-how-ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7">
+                        <path d="M4 7h4l2-2h4l2 2h4v12H4V7z" />
+                        <circle cx="12" cy="13" r="3.2" />
+                      </svg>
+                    </span>
+                    <strong>Capture</strong>
+                    <em>Take a photo and add a short note.</em>
+                  </li>
+                  <li class="home-how-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7">
+                      <path d="M5 12h14M14 7l5 5-5 5" />
+                    </svg>
+                  </li>
+                  <li class="home-how-step">
+                    <span class="home-how-num" aria-hidden="true">2</span>
+                    <span class="home-how-ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7">
+                        <path d="M12 3l1.2 3.6L17 8l-3.8 1.4L12 13l-1.2-3.6L7 8l3.8-1.4L12 3z" />
+                        <path d="M18.5 13.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7.7-2.1z" />
+                      </svg>
+                    </span>
+                    <strong>Review AI Draft</strong>
+                    <em>Check and confirm AI's suggestion.</em>
+                  </li>
+                  <li class="home-how-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7">
+                      <path d="M5 12h14M14 7l5 5-5 5" />
+                    </svg>
+                  </li>
+                  <li class="home-how-step">
+                    <span class="home-how-num" aria-hidden="true">3</span>
+                    <span class="home-how-ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7">
+                        <circle cx="12" cy="12" r="8" />
+                        <path d="m8.2 12.2 2.6 2.6 5-5.2" />
+                      </svg>
+                    </span>
+                    <strong>Track &amp; Resolve</strong>
+                    <em>Follow the issue to completion.</em>
+                  </li>
+                </ol>
+              </section>
 
-            <div class="detail-column">
-              <div id="gate42-detail" class="detail-panel" hidden>
-                <p class="panel-kicker">Primary workflow · Step 3</p>
-                <h3>Issue Detail</h3>
+              <section class="home-recent" aria-labelledby="home-recent-heading">
+                <div class="home-recent-head">
+                  <h3 id="home-recent-heading">Recent Field Issues</h3>
+                </div>
+                <div id="home-recent-list" class="home-recent-list" aria-live="polite"></div>
+              </section>
+            </section>
+          </div>
+
+          <!-- CAPTURE WORKSPACE: preserve all gate41 DOM IDs -->
+          <div
+            id="workspace-capture"
+            class="workspace"
+            role="tabpanel"
+            aria-labelledby="nav-capture"
+            data-workspace-panel="capture"
+            hidden
+          >
+            <section id="gate41" class="gate41 product-surface" aria-labelledby="gate41-heading">
+              <header class="panel-header sr-only">
+                <h2 id="gate41-heading">Capture Issue</h2>
+              </header>
+
+              <p id="gate41-persistence" class="banner banner-inline" data-kind="info"></p>
+
+              <div class="capture-layout">
+                <section class="capture-media-card" aria-labelledby="capture-media-title">
+                  <div class="card-head">
+                    <div class="card-head-row">
+                      <span class="capture-step-badge" aria-hidden="true">1</span>
+                      <span class="card-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                          <path d="M4 7h4l2-2h4l2 2h4v12H4V7z" />
+                          <circle cx="12" cy="13" r="3.2" />
+                        </svg>
+                      </span>
+                      <h3 id="capture-media-title">Add a photo</h3>
+                    </div>
+                    <p class="card-sub">Take a new photo on site, or upload one you already have.</p>
+                  </div>
+
+                  <div class="capture-photo-panel" id="gate41-dropzone">
+                    <input
+                      id="gate41-user-image"
+                      class="sr-only"
+                      type="file"
+                      accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                    />
+                    <input
+                      id="gate41-user-image-camera"
+                      class="sr-only"
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                    />
+
+                    <div class="capture-empty" id="gate41-capture-empty">
+                      <span class="upload-visual" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7">
+                          <path d="M4 7h4l2-2h4l2 2h4v12H4V7z" />
+                          <circle cx="12" cy="13" r="3.2" />
+                        </svg>
+                      </span>
+                      <div class="upload-copy">
+                        <strong>Photo of the problem</strong>
+                        <span>JPEG or PNG works best. Clear and close-up helps.</span>
+                      </div>
+                      <div class="capture-photo-actions">
+                        <button type="button" id="gate41-take-photo" class="btn-primary btn-with-ico">
+                          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M4 7h4l2-2h4l2 2h4v12H4V7z" />
+                            <circle cx="12" cy="13" r="3.2" />
+                          </svg>
+                          Take Photo
+                        </button>
+                        <button type="button" id="gate41-upload-photo" class="secondary btn-with-ico">
+                          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M12 16V7m0 0l-3.2 3.2M12 7l3.2 3.2" />
+                            <path d="M5 16.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.5" />
+                          </svg>
+                          Upload Photo
+                        </button>
+                      </div>
+                      <p class="capture-or-hint">Or drag and drop a photo here</p>
+                    </div>
+                  </div>
+
+                  <figure id="gate41-user-preview-wrap" class="user-image-preview" hidden>
+                    <span id="gate41-preview-synthetic-badge" class="preview-synthetic-badge" hidden>
+                      Example photo
+                    </span>
+                    <img
+                      id="gate41-user-preview"
+                      alt="Selected field image preview"
+                      width="640"
+                      height="360"
+                    />
+                    <figcaption id="gate41-user-image-meta"></figcaption>
+                    <div class="preview-actions">
+                      <button type="button" id="gate41-take-photo-again" class="secondary btn-with-ico">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path d="M4 7h4l2-2h4l2 2h4v12H4V7z" />
+                          <circle cx="12" cy="13" r="3.2" />
+                        </svg>
+                        Take Photo
+                      </button>
+                      <button type="button" id="gate41-replace-image" class="secondary btn-with-ico">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path d="M12 16V7m0 0l-3.2 3.2M12 7l3.2 3.2" />
+                          <path d="M5 16.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.5" />
+                        </svg>
+                        Upload Photo
+                      </button>
+                      <button type="button" id="gate41-remove-image" class="secondary btn-with-ico">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path d="M4 7h16M9 7V5h6v2M8 7l1 12h6l1-12" />
+                        </svg>
+                        Remove
+                      </button>
+                    </div>
+                  </figure>
+
+                  <input type="hidden" id="gate41-fixture" value="" />
+                  <p id="gate41-attachment-hint" class="section-note capture-attachment-hint">
+                    No photo yet. Take one now, or upload an existing JPEG/PNG.
+                  </p>
+                </section>
+
+                <section class="capture-form-card" aria-labelledby="capture-form-title">
+                  <div class="card-head">
+                    <div class="card-head-row">
+                      <span class="capture-step-badge" aria-hidden="true">2</span>
+                      <span class="card-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                        </svg>
+                      </span>
+                      <h3 id="capture-form-title">Describe what you see</h3>
+                    </div>
+                    <p class="card-sub">A short note and location are enough to get a useful draft.</p>
+                  </div>
+
+                  <label class="field">
+                    <span class="field-label">What is the problem? <span class="req" aria-hidden="true">*</span></span>
+                    <textarea
+                      id="gate41-note"
+                      rows="5"
+                      placeholder="Example: Pipe ends do not meet — coupling is missing."
+                    ></textarea>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Where is it? <span class="req" aria-hidden="true">*</span></span>
+                    <input
+                      id="gate41-location"
+                      type="text"
+                      placeholder='Example: Mechanical Room A — Level 2'
+                    />
+                  </label>
+
+                  <div class="capture-analyze-row">
+                    <p class="capture-step-label"><span class="capture-step-badge" aria-hidden="true">3</span> Get an AI draft</p>
+                    <button type="button" id="gate41-analyze" class="btn-primary btn-with-ico" disabled>
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M12 3l1.2 3.6L17 8l-3.8 1.4L12 13l-1.2-3.6L7 8l3.8-1.4L12 3z" />
+                        <path d="M18.5 13.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7.7-2.1z" />
+                      </svg>
+                      Analyze with AI
+                    </button>
+                    <p class="section-note capture-analyze-hint">
+                      AI gives a draft only. Nothing is saved until you confirm.
+                    </p>
+                    <div id="gate41-recovery" class="capture-recovery" hidden>
+                      <p id="gate41-recovery-detail" class="section-note capture-recovery-detail"></p>
+                      <div class="button-row capture-recovery-actions">
+                        <button type="button" id="gate41-retry-analyze" class="secondary">
+                          Retry Analyze
+                        </button>
+                        <button type="button" id="gate41-try-cloud" class="secondary" hidden>
+                          Try Cloud AI…
+                        </button>
+                      </div>
+                      <p id="gate41-cloud-consent-hint" class="section-note" hidden>
+                        Cloud Analyze sends this photo and description to Google’s cloud AI. Charges may apply. You must confirm before it runs.
+                      </p>
+                    </div>
+                  </div>
+
+                  <details class="tech-details hybrid-privacy-note" id="gate41-hybrid-privacy">
+                    <summary>About photo privacy</summary>
+                    <p class="section-note">
+                      AI may look at your photo on this device or in the cloud.
+                      Photos used for analysis are not kept as permanent site evidence in this app.
+                    </p>
+                  </details>
+                </section>
+              </div>
+
+              <p class="demo-mode-banner" role="note">
+                Practice mode available below with example photos. Your own site photos are preferred for real work.
+              </p>
+
+              <details id="gate41-demo" class="demo-examples secondary-panel">
+                <summary>Try with an example photo</summary>
+                <p class="section-note">
+                  Optional practice photos for learning the flow. Loading one fills the form;
+                  browsing alone will not overwrite your note or location.
+                </p>
+                <p class="synthetic-badge">
+                  Example photos for practice — not real jobsite evidence
+                </p>
+                <div class="demo-grid">
+                  <label class="field">
+                    <span class="field-label">Demo example</span>
+                    <select id="gate41-scenario">
+                      <option value="missing-pipe-coupling">Missing Pipe Coupling</option>
+                      <option value="area-inaccessible">Area Inaccessible</option>
+                      <option value="damaged-fitting">Damaged Fitting</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Demo image format</span>
+                    <select id="gate41-mime">
+                      <option value="image/jpeg">JPEG</option>
+                      <option value="image/png">PNG</option>
+                    </select>
+                  </label>
+                </div>
+                <figure class="scenario-preview">
+                  <img
+                    id="gate41-preview"
+                    alt="Synthetic demo example preview"
+                    width="640"
+                    height="360"
+                  />
+                  <figcaption id="gate41-scenario-summary"></figcaption>
+                </figure>
+                <div class="button-row capture-sample-row">
+                  <button type="button" id="gate41-load-sample" class="secondary">
+                    Use this example
+                  </button>
+                  <button type="button" id="gate41-clear-demo" class="secondary">
+                    Clear example photo
+                  </button>
+                </div>
+              </details>
+
+              <p id="gate41-status" class="banner" data-kind="info" role="status"></p>
+
+              <button
+                type="button"
+                id="gate41-e2e-test-proposal"
+                class="secondary"
+                hidden
+              >
+                Inject TEST PROPOSAL — NOT AI INFERENCE
+              </button>
+
+              <div id="gate41-proposal" class="proposal-panel" hidden>
+                <div class="proposal-head">
+                  <p id="gate41-proposal-badge" class="proposal-badge" data-kind="ai">
+                    AI PROPOSAL — unverified · human review required
+                  </p>
+                  <h3 id="gate41-proposal-heading">Human review — AI proposal (unverified)</h3>
+                  <p id="gate41-proposal-warning" class="proposal-warning">
+                    AI output is a proposal only. Fields remain editable. Worker location stays authoritative.
+                  </p>
+                </div>
+
+                <dl class="meta proposal-meta">
+                  <dt>Inference source</dt>
+                  <dd>
+                    <span id="gate41-inference-source" class="inference-chip">—</span>
+                  </dd>
+                  <dt>Worker location (authoritative)</dt>
+                  <dd>Taken from the capture form above; not overwritten by AI.</dd>
+                  <dt>AI suggested location (ignored on confirm)</dt>
+                  <dd id="gate41-ai-location">—</dd>
+                </dl>
+
+                <div class="proposal-fields">
+                  <label class="field">
+                    <span class="field-label">Title <span class="tag">AI editable</span></span>
+                    <input id="gate41-title" type="text" />
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Description <span class="tag">AI editable</span></span>
+                    <textarea id="gate41-description" rows="3"></textarea>
+                  </label>
+                  <div class="proposal-inline">
+                    <label class="field">
+                      <span class="field-label">Category <span class="tag">AI editable</span></span>
+                      <input id="gate41-category" type="text" />
+                    </label>
+                    <label class="checkbox field-check">
+                      <input id="gate41-blocker" type="checkbox" />
+                      Blocker suggestion <span class="tag">AI editable</span>
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span class="field-label">Suggested next action <span class="tag">AI editable</span></span>
+                    <textarea id="gate41-next-action" rows="2"></textarea>
+                  </label>
+                </div>
+
+                <div class="button-row proposal-actions">
+                  <button type="button" id="gate41-confirm" class="btn-primary" disabled>
+                    Confirm and Save
+                  </button>
+                  <button type="button" id="gate41-reject" class="danger-outline" disabled>
+                    Reject Proposal
+                  </button>
+                </div>
+              </div>
+
+              <div id="gate41-saved" class="saved-panel" hidden>
+                <h3>Last saved issue</h3>
+                <p class="section-note">
+                  Live persisted status from Firestore. Open Issue Board for the full list,
+                  filters, lifecycle, and audit history.
+                </p>
+                <pre id="gate41-saved-pre"></pre>
+                <button type="button" id="gate41-retry-photo" class="secondary" hidden>
+                  Retry photo upload
+                </button>
+                <button type="button" id="gate41-reload" class="secondary">
+                  Reload saved issue
+                </button>
                 <p
-                  id="gate42-detail-status"
-                  class="banner"
+                  id="gate41-reload-status"
+                  class="banner reload-status"
                   data-kind="info"
                   role="status"
                   aria-live="polite"
                 ></p>
-                <div class="detail-section">
-                  <h4 class="detail-section-title">Issue identity &amp; evidence</h4>
-                  <div
-                    id="gate42-detail-fields"
-                    class="detail-fields"
-                    aria-live="polite"
-                  ></div>
-                </div>
-
-                <div id="gate47-metadata" class="transition-panel detail-section">
-                  <h4 class="detail-section-title">Responsible Person &amp; Readiness</h4>
-                  <p class="demo-role-warning">
-                    DEMO / SIMULATION — ownership and readiness edits are
-                    human-entered labels only. Demo roles are not real
-                    authentication or authorization.
-                  </p>
-                  <p class="section-note">
-                    Explicit Save required. Empty responsible person means
-                    Unassigned. Empty readiness means Not specified. Saving
-                    readiness text does not change status to READY_TO_RESUME.
-                    Verified-closed issues stay read-only until reopened.
-                  </p>
-                  <label>
-                    Responsible person
-                    <input
-                      id="gate47-responsible"
-                      type="text"
-                      autocomplete="off"
-                      placeholder="Leave blank for Unassigned"
-                    />
-                  </label>
-                  <label>
-                    Readiness condition
-                    <textarea
-                      id="gate47-readiness"
-                      rows="2"
-                      placeholder="Leave blank for Not specified"
-                    ></textarea>
-                  </label>
-                  <label>
-                    Demo actor name/label
-                    <input
-                      id="gate47-actor-label"
-                      type="text"
-                      autocomplete="off"
-                      placeholder="e.g. Demo Foreman A"
-                    />
-                  </label>
-                  <label>
-                    Demo role (simulation)
-                    <select id="gate47-actor-role">
-                      <option value="Worker">Worker</option>
-                      <option value="Foreman" selected>Foreman</option>
-                      <option value="Verifier">Verifier</option>
-                    </select>
-                  </label>
-                  <button type="button" id="gate47-save-metadata">
-                    Save Ownership &amp; Readiness
+                <p class="inline-nav-hint">
+                  After save, open
+                  <button type="button" class="text-link" data-workspace-jump="board">
+                    Issue Board
                   </button>
-                  <p
-                    id="gate47-status"
-                    class="banner"
-                    data-kind="info"
-                    role="status"
-                    aria-live="polite"
-                  ></p>
-                </div>
-
-                <div id="gate44-transition" class="transition-panel detail-section">
-                  <h4 class="detail-section-title">Human lifecycle actions</h4>
-                  <p class="demo-role-warning">
-                    DEMO / SIMULATION — Worker, Foreman, and Verifier labels are
-                    not real authentication or authorization.
-                  </p>
-                  <p class="section-note">
-                    Human-initiated transitions only. Emulator-only writes in this
-                    demo. AI cannot authorize status changes.
-                  </p>
-                  <p>
-                    Current status:
-                    <strong id="gate44-current-status" class="status-pill">—</strong>
-                  </p>
-                  <label>
-                    Demo actor name/label
-                    <input
-                      id="gate44-actor-label"
-                      type="text"
-                      autocomplete="off"
-                      placeholder="e.g. Demo Worker A"
-                    />
-                  </label>
-                  <label>
-                    Demo role (simulation)
-                    <select id="gate44-actor-role">
-                      <option value="Worker">Worker</option>
-                      <option value="Foreman">Foreman</option>
-                      <option value="Verifier">Verifier</option>
-                    </select>
-                  </label>
-                  <label>
-                    Next status
-                    <select id="gate44-next-status"></select>
-                  </label>
-                  <label>
-                    Reason
-                    <input
-                      id="gate44-reason"
-                      type="text"
-                      autocomplete="off"
-                      placeholder="Required when reopening"
-                    />
-                  </label>
-                  <label>
-                    Notes
-                    <textarea
-                      id="gate44-notes"
-                      rows="2"
-                      placeholder="Required for blocker clearance and verified closeout"
-                    ></textarea>
-                  </label>
-                  <label class="checkbox" id="gate44-confirm-row" hidden>
-                    <input id="gate44-confirm" type="checkbox" />
-                    I explicitly confirm this human status change
-                  </label>
-                  <button type="button" id="gate44-apply">Apply Transition</button>
-                  <p
-                    id="gate44-status"
-                    class="banner"
-                    data-kind="info"
-                    role="status"
-                    aria-live="polite"
-                  ></p>
-                </div>
-
-                <div class="detail-section">
-                  <h4 class="detail-section-title">Audit timeline</h4>
-                  <div
-                    id="gate42-audit-list"
-                    class="audit-timeline-list"
-                    aria-live="polite"
-                  ></div>
-                </div>
+                  to track unfinished work.
+                </p>
               </div>
-              <p id="board-detail-placeholder" class="board-placeholder">
-                Select an issue from the board to view persisted fields, edit
-                responsible person and readiness, update work status, and review
-                audit history.
-              </p>
-            </div>
+            </section>
           </div>
-        </section>
-      </div>
 
-      <!-- DIAGNOSTICS WORKSPACE: collapsed by default via details; all A–K IDs preserved -->
-      <div
-        id="workspace-diagnostics"
-        class="workspace"
-        role="tabpanel"
-        aria-labelledby="nav-diagnostics"
-        data-workspace-panel="diagnostics"
-        hidden
-      >
-        <section class="product-panel diagnostics-shell" aria-labelledby="sdk-diagnostics-heading">
-          <header class="panel-header">
-            <h2 id="sdk-diagnostics-heading">Hybrid SDK Diagnostics</h2>
-            <p class="section-note">
-              Engineering verification for Firebase AI Logic Hybrid Inference
-              (GATE 1/2 A–K). Not part of the judge-facing product journey.
-              Expand a section to run controls. Nothing auto-fires.
-            </p>
-          </header>
+          <!-- BOARD + DETAIL -->
+          <div
+            id="workspace-board"
+            class="workspace"
+            role="tabpanel"
+            aria-labelledby="nav-board"
+            data-workspace-panel="board"
+            hidden
+          >
+            <section id="gate42" class="gate42 product-surface" aria-labelledby="gate42-heading">
+              <header class="panel-header sr-only">
+                <h2 id="gate42-heading">Issue Board</h2>
+              </header>
 
-          <details class="diagnostics-details" open>
-            <summary>Runtime diagnostics summary</summary>
-            <section class="diagnostics nested-panel" aria-labelledby="diagnostics-heading">
-              <h3 id="diagnostics-heading">Diagnostics</h3>
-              <dl id="diagnostics"></dl>
-            </section>
-          </details>
+              <p id="gate42-status" class="banner banner-inline" data-kind="info" role="status" aria-live="polite"></p>
 
-          <details class="diagnostics-details">
-            <summary>A–D · Text hybrid controls</summary>
-            <section class="controls nested-panel" aria-labelledby="controls-heading">
-              <h3 id="controls-heading">Text hybrid</h3>
-              <div class="button-row">
-                <button type="button" id="btn-init-device" disabled>
-                  A. Initialize device model
-                </button>
-                <button type="button" id="btn-only-on-device" disabled>
-                  B. Test ONLY_ON_DEVICE
-                </button>
-                <button type="button" id="btn-only-in-cloud" disabled>
-                  C. Test ONLY_IN_CLOUD
-                </button>
-                <button type="button" id="btn-prefer-on-device" disabled>
-                  D. Test PREFER_ON_DEVICE
-                </button>
+              <div class="board-layout">
+                <div class="board-column">
+                  <div class="board-toolbar">
+                    <div class="board-filters">
+                      <label class="field">
+                        <span class="field-label">Status</span>
+                        <select id="gate42-filter-status"></select>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Blocker</span>
+                        <select id="gate42-filter-blocker">
+                          <option value="ALL">All</option>
+                          <option value="YES">Blocker only</option>
+                          <option value="NO">Non-blocker only</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Responsible</span>
+                        <select id="gate42-filter-responsible"></select>
+                      </label>
+                      <button type="button" id="gate42-refresh" class="secondary">
+                        Refresh board
+                      </button>
+                    </div>
+                    <div class="board-view-controls" aria-label="Board view controls">
+                      <p id="gate42-issue-count" class="board-issue-count">0 issues</p>
+                      <div class="board-view-toggles" role="group" aria-label="View mode (visual only)">
+                        <button
+                          type="button"
+                          class="board-view-btn is-active"
+                          aria-pressed="true"
+                          title="List view"
+                          id="board-view-list"
+                        >
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M5 7h14M5 12h14M5 17h14" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="board-view-btn"
+                          aria-pressed="false"
+                          disabled
+                          aria-disabled="true"
+                          title="Board columns view is visual chrome only"
+                          id="board-view-columns"
+                        >
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <rect x="4" y="5" width="5" height="14" rx="1.2" />
+                            <rect x="10.5" y="5" width="5" height="14" rx="1.2" />
+                            <rect x="17" y="5" width="3" height="14" rx="1.2" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="gate42-list" class="issue-list" aria-label="Issue board"></div>
+                  <p id="gate42-empty" class="empty-state" data-kind="info" hidden></p>
+                </div>
+
+                <div class="detail-column">
+                  <div id="gate42-detail" class="detail-panel" hidden>
+                    <div class="detail-head">
+                      <h3 id="gate42-detail-title">Record &amp; lifecycle</h3>
+                      <div id="gate42-detail-summary" class="detail-summary" hidden>
+                        <div class="detail-summary-flags">
+                          <span id="gate42-detail-status-pill" class="issue-status-pill"></span>
+                          <span id="gate42-detail-location-chip" class="detail-chip detail-chip-location">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                              <path d="M12 21s6-4.4 6-10a6 6 0 1 0-12 0c0 5.6 6 10 6 10z" />
+                              <circle cx="12" cy="11" r="2.2" />
+                            </svg>
+                            <span id="gate42-detail-location"></span>
+                          </span>
+                          <span id="gate42-detail-owner-chip" class="detail-chip detail-chip-owner">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                              <circle cx="12" cy="8" r="3.2" />
+                              <path d="M5.5 19.2a6.5 6.5 0 0 1 13 0" />
+                            </svg>
+                            <span id="gate42-detail-owner"></span>
+                          </span>
+                          <span id="gate42-detail-blocker" class="blocker-chip"></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="detail-tabs" role="tablist" aria-label="Issue detail sections">
+                      <button type="button" class="detail-tab is-active" role="tab" aria-selected="true" data-detail-tab="overview">Overview</button>
+                      <button type="button" class="detail-tab" role="tab" aria-selected="false" data-detail-tab="lifecycle">Lifecycle</button>
+                      <button type="button" class="detail-tab" role="tab" aria-selected="false" data-detail-tab="audit">Audit History</button>
+                    </div>
+
+                    <p
+                      id="gate42-detail-status"
+                      class="banner"
+                      data-kind="info"
+                      role="status"
+                      aria-live="polite"
+                    ></p>
+
+                    <div class="detail-tab-panels">
+                      <div class="detail-tab-panel" data-detail-panel="overview">
+                        <div class="detail-overview-grid">
+                          <figure id="gate42-detail-evidence" class="detail-evidence" hidden>
+                            <span class="preview-synthetic-badge" id="gate42-detail-evidence-badge" hidden>Example photo</span>
+                            <img id="gate42-detail-evidence-img" alt="Issue evidence preview" width="640" height="360" />
+                            <figcaption id="gate42-detail-evidence-caption"></figcaption>
+                          </figure>
+                          <aside id="gate42-detail-ai-review" class="detail-ai-review" hidden>
+                            <p class="detail-ai-kicker">
+                              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path d="M12 3l1.2 3.6L17 8l-3.8 1.4L12 13l-1.2-3.6L7 8l3.8-1.4L12 3z" />
+                              </svg>
+                              AI Review (Proposal Only)
+                            </p>
+                            <p class="detail-ai-label">Suggested next action</p>
+                            <p id="gate42-detail-next-action" class="detail-ai-body">—</p>
+                          </aside>
+                        </div>
+
+                        <div class="detail-section detail-section-tight">
+                          <h4 class="detail-section-title">Issue details</h4>
+                          <div
+                            id="gate42-detail-fields"
+                            class="detail-fields"
+                            aria-live="polite"
+                          ></div>
+                        </div>
+                      </div>
+
+                      <div class="detail-tab-panel" data-detail-panel="lifecycle" hidden>
+                        <div id="gate47-metadata" class="transition-panel detail-section">
+                      <h4 class="detail-section-title">Responsible Person &amp; Readiness</h4>
+                      <p class="demo-role-warning">
+                        DEMO / SIMULATION — ownership and readiness edits are
+                        human-entered labels only. Demo roles are not real
+                        authentication or authorization.
+                      </p>
+                      <p class="section-note">
+                        Explicit Save required. Empty responsible person means
+                        Unassigned. Empty readiness means Not specified. Saving
+                        readiness text does not change status to READY_TO_RESUME.
+                        Verified-closed issues stay read-only until reopened.
+                      </p>
+                      <label class="field">
+                        <span class="field-label">Responsible person</span>
+                        <input
+                          id="gate47-responsible"
+                          type="text"
+                          autocomplete="off"
+                          placeholder="Leave blank for Unassigned"
+                        />
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Readiness condition</span>
+                        <textarea
+                          id="gate47-readiness"
+                          rows="2"
+                          placeholder="Leave blank for Not specified"
+                        ></textarea>
+                      </label>
+                      <div class="form-two-col">
+                        <label class="field">
+                          <span class="field-label">Demo actor name/label</span>
+                          <input
+                            id="gate47-actor-label"
+                            type="text"
+                            autocomplete="off"
+                            placeholder="e.g. Demo Foreman A"
+                          />
+                        </label>
+                        <label class="field">
+                          <span class="field-label">Demo role (simulation)</span>
+                          <select id="gate47-actor-role">
+                            <option value="Worker">Worker</option>
+                            <option value="Foreman" selected>Foreman</option>
+                            <option value="Verifier">Verifier</option>
+                          </select>
+                        </label>
+                      </div>
+                      <button type="button" id="gate47-save-metadata" class="btn-primary">
+                        Save Ownership &amp; Readiness
+                      </button>
+                      <p
+                        id="gate47-status"
+                        class="banner"
+                        data-kind="info"
+                        role="status"
+                        aria-live="polite"
+                      ></p>
+                    </div>
+
+                    <div id="gate44-transition" class="transition-panel detail-section">
+                      <h4 class="detail-section-title">Human lifecycle actions</h4>
+                      <p class="demo-role-warning">
+                        DEMO / SIMULATION — Worker, Foreman, and Verifier labels are
+                        not real authentication or authorization.
+                      </p>
+                      <p class="section-note">
+                        Human-initiated transitions only. AI cannot authorize status changes.
+                      </p>
+                      <p class="current-status-row">
+                        Current status:
+                        <strong id="gate44-current-status" class="status-pill">—</strong>
+                      </p>
+                      <div class="form-two-col">
+                        <label class="field">
+                          <span class="field-label">Demo actor name/label</span>
+                          <input
+                            id="gate44-actor-label"
+                            type="text"
+                            autocomplete="off"
+                            placeholder="e.g. Demo Worker A"
+                          />
+                        </label>
+                        <label class="field">
+                          <span class="field-label">Demo role (simulation)</span>
+                          <select id="gate44-actor-role">
+                            <option value="Worker">Worker</option>
+                            <option value="Foreman">Foreman</option>
+                            <option value="Verifier">Verifier</option>
+                          </select>
+                        </label>
+                      </div>
+                      <label class="field">
+                        <span class="field-label">Next status</span>
+                        <select id="gate44-next-status"></select>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Reason</span>
+                        <input
+                          id="gate44-reason"
+                          type="text"
+                          autocomplete="off"
+                          placeholder="Required when reopening"
+                        />
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Notes</span>
+                        <textarea
+                          id="gate44-notes"
+                          rows="2"
+                          placeholder="Required for blocker clearance and verified closeout"
+                        ></textarea>
+                      </label>
+                      <label class="checkbox" id="gate44-confirm-row" hidden>
+                        <input id="gate44-confirm" type="checkbox" />
+                        I explicitly confirm this human status change
+                      </label>
+                      <button type="button" id="gate44-apply" class="btn-primary">Apply Transition</button>
+                      <p
+                        id="gate44-status"
+                        class="banner"
+                        data-kind="info"
+                        role="status"
+                        aria-live="polite"
+                      ></p>
+                    </div>
+                      </div>
+
+                      <div class="detail-tab-panel" data-detail-panel="audit" hidden>
+                        <div class="detail-section" id="audit-history-section">
+                          <h4 class="detail-section-title">Audit timeline</h4>
+                          <div
+                            id="gate42-audit-list"
+                            class="audit-timeline-list"
+                            aria-live="polite"
+                          ></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="detail-action-row" aria-label="Issue actions">
+                      <button type="button" id="detail-action-update" class="btn-primary btn-with-ico">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path d="M4 16.5V20h3.5L18 9.5 14.5 6 4 16.5z" />
+                          <path d="M13.2 7.3l3.5 3.5" />
+                        </svg>
+                        Update Issue
+                      </button>
+                      <button type="button" id="detail-action-status" class="secondary btn-with-ico">
+                        Change Status
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path d="m7 10 5 5 5-5" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <p id="board-detail-placeholder" class="board-placeholder">
+                    <strong>Select an issue</strong>
+                    <span>You’ll see the photo, status, owner, and what to do next.</span>
+                  </p>
+                </div>
               </div>
             </section>
-          </details>
+          </div>
 
-          <details class="diagnostics-details">
-            <summary>E–K · Image + structured JSON controls</summary>
-            <section class="controls nested-panel" aria-labelledby="gate2-heading">
-              <h3 id="gate2-heading">Image + structured JSON</h3>
-              <p class="section-note">
-                Diagnostic multimodal check uses a synthetic diagram fixture.
-                Every AI response is an unverified proposal.
-              </p>
-              <div class="button-row">
-                <button type="button" id="btn-jpeg-on-device" disabled>
-                  E. JPEG ONLY_ON_DEVICE
-                </button>
-                <button type="button" id="btn-png-on-device" disabled>
-                  F. PNG ONLY_ON_DEVICE
-                </button>
-                <button type="button" id="btn-jpeg-in-cloud" disabled>
-                  G. JPEG ONLY_IN_CLOUD
-                </button>
-                <button type="button" id="btn-json-on-device" disabled>
-                  H. Structured JSON ONLY_ON_DEVICE
-                </button>
-                <button type="button" id="btn-json-in-cloud" disabled>
-                  I. Structured JSON ONLY_IN_CLOUD
-                </button>
-                <button type="button" id="btn-combined-on-device" disabled>
-                  J. Combined JPEG + JSON ONLY_ON_DEVICE
-                </button>
-                <button type="button" id="btn-combined-in-cloud" disabled>
-                  K. Combined JPEG + JSON ONLY_IN_CLOUD
-                </button>
-              </div>
-            </section>
-          </details>
+          <!-- DIAGNOSTICS -->
+          <div
+            id="workspace-diagnostics"
+            class="workspace"
+            role="tabpanel"
+            aria-labelledby="nav-diagnostics"
+            data-workspace-panel="diagnostics"
+            hidden
+          >
+            <section class="product-surface diagnostics-shell" aria-labelledby="sdk-diagnostics-heading">
+              <header class="panel-header">
+                <h2 id="sdk-diagnostics-heading">Diagnostics</h2>
+                <p class="section-note">
+                  Optional technical checks for the AI connection.
+                  Most day-to-day field work uses Capture Issue and Issue Board instead.
+                  Nothing runs until you press a button.
+                </p>
+              </header>
 
-          <details class="diagnostics-details">
-            <summary>Diagnostic results</summary>
-            <section class="results nested-panel" aria-labelledby="results-heading">
-              <h3 id="results-heading">Diagnostic results</h3>
-              <pre id="results" role="status" aria-live="polite">
-No tests run yet.
-              </pre>
+              <details class="diagnostics-details" open>
+                <summary>Connection status</summary>
+                <section class="diagnostics nested-panel" aria-labelledby="diagnostics-heading">
+                  <h3 id="diagnostics-heading">Status</h3>
+                  <dl id="diagnostics"></dl>
+                </section>
+              </details>
+
+              <details class="diagnostics-details">
+                <summary>Text AI checks (A–D)</summary>
+                <section class="controls nested-panel" aria-labelledby="controls-heading">
+                  <h3 id="controls-heading">Text checks</h3>
+                  <div class="button-row">
+                    <button type="button" id="btn-init-device" disabled>A. Initialize device model</button>
+                    <button type="button" id="btn-only-on-device" disabled>B. Test ONLY_ON_DEVICE</button>
+                    <button type="button" id="btn-only-in-cloud" disabled>C. Test ONLY_IN_CLOUD</button>
+                    <button type="button" id="btn-prefer-on-device" disabled>D. Test PREFER_ON_DEVICE</button>
+                  </div>
+                </section>
+              </details>
+
+              <details class="diagnostics-details">
+                <summary>Photo + structured checks (E–K)</summary>
+                <section class="controls nested-panel" aria-labelledby="gate2-heading">
+                  <h3 id="gate2-heading">Photo checks</h3>
+                  <p class="section-note">
+                    These checks use an example image. Results are drafts only — not final field decisions.
+                  </p>
+                  <div class="button-row">
+                    <button type="button" id="btn-jpeg-on-device" disabled>E. JPEG ONLY_ON_DEVICE</button>
+                    <button type="button" id="btn-png-on-device" disabled>F. PNG ONLY_ON_DEVICE</button>
+                    <button type="button" id="btn-jpeg-in-cloud" disabled>G. JPEG ONLY_IN_CLOUD</button>
+                    <button type="button" id="btn-json-on-device" disabled>H. Structured JSON ONLY_ON_DEVICE</button>
+                    <button type="button" id="btn-json-in-cloud" disabled>I. Structured JSON ONLY_IN_CLOUD</button>
+                    <button type="button" id="btn-combined-on-device" disabled>J. Combined JPEG + JSON ONLY_ON_DEVICE</button>
+                    <button type="button" id="btn-combined-in-cloud" disabled>K. Combined JPEG + JSON ONLY_IN_CLOUD</button>
+                  </div>
+                </section>
+              </details>
+
+              <details class="diagnostics-details">
+                <summary>Diagnostic results</summary>
+                <section class="results nested-panel" aria-labelledby="results-heading">
+                  <h3 id="results-heading">Diagnostic results</h3>
+                  <pre id="results" role="status" aria-live="polite">No tests run yet.</pre>
+                </section>
+              </details>
             </section>
-          </details>
-        </section>
+          </div>
+        </main>
       </div>
-    </main>
+    </div>
 
-    <footer class="app-footer">
-      <p>
-        FieldProof Hybrid competition demo · Synthetic data only · Demo roles are
-        not production authorization · Emulator-backed persistence in local demo
-      </p>
-    </footer>
+    <div
+      id="demo-lightbox"
+      class="demo-lightbox"
+      hidden
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="demo-lightbox-title"
+    >
+      <div class="demo-lightbox-dialog">
+        <div class="demo-lightbox-head">
+          <div>
+            <p class="demo-lightbox-kicker">Synthetic demo data</p>
+            <h3 id="demo-lightbox-title" class="demo-lightbox-title">Demo preview</h3>
+          </div>
+          <button type="button" id="demo-lightbox-close" class="secondary demo-lightbox-close" aria-label="Close preview">
+            ✕
+          </button>
+        </div>
+        <figure class="demo-lightbox-figure">
+          <img id="demo-lightbox-img" alt="" width="960" height="540" />
+        </figure>
+        <p id="demo-lightbox-caption" class="demo-lightbox-caption"></p>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

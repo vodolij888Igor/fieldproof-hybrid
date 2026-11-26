@@ -1,14 +1,40 @@
 /**
- * GATE 4.5b — product shell navigation.
+ * Product shell navigation.
  * Hides/shows workspaces without destroying DOM state, forms, or selection.
  * Navigation alone performs no Firestore writes and no inference.
  */
 
-export type WorkspaceId = "capture" | "board" | "diagnostics";
+export type WorkspaceId = "home" | "capture" | "board" | "diagnostics";
 
-const WORKSPACES: WorkspaceId[] = ["capture", "board", "diagnostics"];
+const WORKSPACES: WorkspaceId[] = ["home", "capture", "board", "diagnostics"];
 
-let activeWorkspace: WorkspaceId = "capture";
+const PAGE_COPY: Record<
+  WorkspaceId,
+  { kicker: string; title: string; subtitle: string }
+> = {
+  home: {
+    kicker: "FieldProof Hybrid",
+    title: "Home",
+    subtitle: "Capture issues, review AI drafts, and keep unfinished field work visible.",
+  },
+  capture: {
+    kicker: "Step 1 · Report a problem",
+    title: "Capture Issue",
+    subtitle: "Take or upload a photo, write a short note, then ask AI for a draft suggestion.",
+  },
+  board: {
+    kicker: "Step 2 · Track progress",
+    title: "Issue Board",
+    subtitle: "See open issues, who owns them, and what to do next.",
+  },
+  diagnostics: {
+    kicker: "Optional checks",
+    title: "Diagnostics",
+    subtitle: "Technical checks for AI connection. Most field work does not need this screen.",
+  },
+};
+
+let activeWorkspace: WorkspaceId = "home";
 
 function panelFor(id: WorkspaceId): HTMLElement | null {
   return document.querySelector(`[data-workspace-panel="${id}"]`);
@@ -16,6 +42,17 @@ function panelFor(id: WorkspaceId): HTMLElement | null {
 
 function tabFor(id: WorkspaceId): HTMLButtonElement | null {
   return document.querySelector(`button.nav-tab[data-workspace="${id}"]`);
+}
+
+function syncPageChrome(id: WorkspaceId): void {
+  const copy = PAGE_COPY[id];
+  const kicker = document.getElementById("page-kicker");
+  const title = document.getElementById("page-title");
+  const subtitle = document.getElementById("page-subtitle");
+  if (kicker) kicker.textContent = copy.kicker;
+  if (title) title.textContent = copy.title;
+  if (subtitle) subtitle.textContent = copy.subtitle;
+  document.body.dataset.workspace = id;
 }
 
 export function getActiveWorkspace(): WorkspaceId {
@@ -31,6 +68,7 @@ export function showWorkspace(next: WorkspaceId): void {
     return;
   }
   activeWorkspace = next;
+  syncPageChrome(next);
 
   for (const id of WORKSPACES) {
     const panel = panelFor(id);
@@ -47,7 +85,6 @@ export function showWorkspace(next: WorkspaceId): void {
 
   const target = panelFor(next);
   if (target) {
-    // Focus the panel for keyboard users without scrolling away violently.
     if (!target.hasAttribute("tabindex")) {
       target.setAttribute("tabindex", "-1");
     }
@@ -78,6 +115,5 @@ export function initializeProductShell(): void {
     });
   });
 
-  // Capture is the default judge-facing workspace; diagnostics stay off-path.
-  showWorkspace("capture");
+  showWorkspace("home");
 }

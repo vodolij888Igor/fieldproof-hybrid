@@ -41,12 +41,12 @@ export const SCENARIO_DEFINITIONS: readonly ScenarioDefinition[] = [
     id: "missing-pipe-coupling",
     name: "Missing Pipe Coupling",
     summary:
-      "Demo only: two separated pipe ends with a missing coupling (synthetic diagram).",
+      "Demo only: two separated pipe ends with a missing coupling (synthetic photo illustration).",
     sampleWorkerNote:
       "Pipe A and Pipe B cannot be connected because the required coupling is missing.",
     sampleLocation: "Mechanical Room A — Level 2",
     imageContextHint:
-      "Attached image is a synthetic demo diagram of two pipe segments with a missing coupling. Label: SYNTHETIC DEMO DATA. Not a real jobsite photo.",
+      "Attached image is a synthetic AI-generated demo photograph of two galvanized pipe ends with a missing coupling. Label: SYNTHETIC DEMO DATA. Not a real jobsite photo or worker upload.",
     jpegFixtureId: "synthetic-jpeg-missing-coupling",
     pngFixtureId: "synthetic-png-missing-coupling",
   },
@@ -54,12 +54,12 @@ export const SCENARIO_DEFINITIONS: readonly ScenarioDefinition[] = [
     id: "area-inaccessible",
     name: "Area Inaccessible",
     summary:
-      "Demo only: work zone obstructed by temporary scaffolding/barriers (synthetic diagram).",
+      "Demo only: work zone obstructed by temporary scaffolding/barriers (synthetic photo illustration).",
     sampleWorkerNote:
       "Installation work cannot continue because the mechanical work area is blocked by other activities.",
     sampleLocation: "Service Corridor B — Level 1",
     imageContextHint:
-      "Attached image is a synthetic demo diagram of a work zone blocked by scaffolding and barriers. Label: SYNTHETIC DEMO DATA. Not a real jobsite photo.",
+      "Attached image is a synthetic AI-generated demo photograph of a work zone blocked by scaffolding and barriers. Label: SYNTHETIC DEMO DATA. Not a real jobsite photo or worker upload.",
     jpegFixtureId: "synthetic-jpeg-area-inaccessible",
     pngFixtureId: "synthetic-png-area-inaccessible",
   },

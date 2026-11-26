@@ -17,13 +17,18 @@
     "verify:production-build": "node scripts/verify-production-build.mjs",
     "emulators:firestore": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.json",
     "emulators:firestore:test": "npx firebase-tools emulators:start --only firestore --config firebase.emulator.test.json --project fieldproof-hybrid-test",
-    "emulators:judge": "npx firebase-tools emulators:start --only auth,firestore --config firebase.emulator.judge-integration.json --project demo-fieldproof-judge-integration"
+    "emulators:judge": "npx firebase-tools emulators:start --only auth,firestore,storage --config firebase.emulator.judge-integration.json --project demo-fieldproof-judge-integration",
+    "test:storage-rules": "node scripts/run-storage-rules-tests.mjs",
+    "test:photo-evidence": "node scripts/run-gate54c-photo-evidence.mjs",
+    "test:photo-ui": "node scripts/capture-gate54c-photo-ui.mjs",
+    "test:gate55b-photo": "node scripts/run-gate55b-photo-persistence.mjs"
   },
   "dependencies": {
     "firebase": "^12.5.0"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
+    "jsdom": "^29.1.1",
     "typescript": "~5.9.3",
     "vite": "^7.1.12",
     "vitest": "^3.2.4"
