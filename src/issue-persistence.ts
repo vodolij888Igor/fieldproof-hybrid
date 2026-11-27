@@ -48,6 +48,7 @@ import { assertProductionProjectId } from "./production-config";
 import {
   ensureAnonymousVisitor,
   getJudgeFirebaseApp,
+  getVisitorAuthBackend,
   getVisitorAuthStatus,
   initializeVisitorAuth,
   initializeVisitorAuthForProduction,
@@ -80,7 +81,11 @@ export interface FirestorePersistenceStatus {
 
 let db: Firestore | null = null;
 let emulatorConnected = false;
-/** True when production visitor Auth/Firestore is configured (writes still refused). */
+/**
+ * True when production visitor Auth/Firestore is configured (GATE 5.5E-A).
+ * Reads/writes are allowed only for the authenticated Anonymous UID under
+ * visitors/{uid}/...; deployed Security Rules remain the server-side authority.
+ */
 let productionVisitor = false;
 let mode: PersistenceMode = "legacy";
 let status: FirestorePersistenceStatus = {
@@ -258,7 +263,7 @@ function initializeProductionVisitorPersistence(
       host: null,
       port: null,
       message:
-        "Production visitor Firestore configured (visitors/{uid}/issues). Waiting for Anonymous Auth. Writes remain refused while firestore.rules stay deny-all.",
+        "Production visitor Firestore configured (visitors/{uid}/issues). Waiting for Anonymous Auth. Access is enforced by deployed Firestore Security Rules.",
       mode,
       authUid: null,
     };
@@ -379,7 +384,8 @@ function initializeVisitorEmulatorPersistence(): FirestorePersistenceStatus {
  * GATE 4.1 / 4.8c / 5.1 persistence bootstrap.
  * DEV default: legacy flat issues/ on the founder/dev emulator.
  * DEV visitor: isolated judge emulators.
- * PROD: visitor-scoped real Auth/Firestore only (writes still refused).
+ * PROD: visitor-scoped real Auth/Firestore only (no emulator, no legacy flat
+ *   issues/, no demo- project). Requests are authorized by deployed Security Rules.
  */
 export function initializeIssuePersistence(app: FirebaseApp): FirestorePersistenceStatus {
   if (db) {
@@ -428,12 +434,18 @@ export async function ensurePersistenceReady(): Promise<FirestorePersistenceStat
       );
     }
     const uid = await ensureAnonymousVisitor();
+    assertProductionVisitorAccess();
+    // Best-effort production Storage for photo evidence (never an emulator).
+    const storageInit = initializePhotoStorage();
+    const storageNote = storageInit.ok
+      ? " Production Storage configured for visitor photo evidence."
+      : ` Storage photo evidence unavailable: ${storageInit.error}`;
     status = {
       ...status,
       ready: true,
       usingEmulator: false,
       authUid: uid,
-      message: `Production visitor Auth ready (uid configured). Paths visitors/{uid}/issues. Firestore writes remain refused while deployable firestore.rules stay deny-all.`,
+      message: `Production visitor Auth ready. Paths visitors/{uid}/issues. Access is enforced by deployed Firestore Security Rules (a deny-all deployment rejects every request).${storageNote}`,
     };
     return status;
   }
@@ -490,13 +502,68 @@ export function isProductionVisitorPersistence(): boolean {
 }
 
 /**
- * Fail closed: emulator-only writes. Production visitor Auth may be ready,
- * but production writes stay refused while deny-all rules remain deployed.
+ * GATE 5.5E-A — production visitor access guard (fail closed).
+ * Requires: visitor mode, a production (non-emulator) Firestore on the
+ * fieldproof-hybrid project, production Anonymous Auth backend, and a ready UID.
+ * Server-side authorization is still the deployed Security Rules.
+ */
+export function assertProductionVisitorAccess(): void {
+  if (!productionVisitor) {
+    throw new Error(
+      "GATE 5.5E refused production persistence: production visitor mode is not configured.",
+    );
+  }
+  if (mode !== "visitor") {
+    throw new Error(
+      "GATE 5.5E refused production persistence: legacy flat issues/ is forbidden in production.",
+    );
+  }
+  if (!db) {
+    throw new Error(
+      status.message ||
+        "GATE 5.5E refused production persistence: Firestore is not initialized.",
+    );
+  }
+  if (emulatorConnected || status.usingEmulator || status.host || status.port) {
+    throw new Error(
+      "GATE 5.5E refused production persistence: emulator connections are forbidden in production.",
+    );
+  }
+  assertProductionProjectId(String(db.app?.options?.projectId ?? ""));
+  if (getVisitorAuthBackend() !== "production") {
+    throw new Error(
+      "GATE 5.5E refused production persistence: production Anonymous Auth is not configured.",
+    );
+  }
+  const authStatus = getVisitorAuthStatus();
+  if (!authStatus.ready || !authStatus.uid) {
+    throw new Error(
+      `GATE 5.5E refused production persistence: ${authStatus.message} Anonymous Auth is required.`,
+    );
+  }
+}
+
+/**
+ * Fail closed access guard for every Firestore read/write.
+ * PROD: production visitor guard (authenticated UID, no emulator, no legacy).
+ * DEV: emulator-only (legacy founder emulator or isolated visitor emulators).
+ */
+export function assertPersistenceAccessAllowed(): void {
+  if (productionVisitor) {
+    assertProductionVisitorAccess();
+    return;
+  }
+  assertEmulatorWritesAllowed();
+}
+
+/**
+ * DEV emulator guard. Never satisfied by a production configuration:
+ * production uses assertProductionVisitorAccess via assertPersistenceAccessAllowed.
  */
 export function assertEmulatorWritesAllowed(): void {
   if (productionVisitor) {
     throw new Error(
-      "GATE 5.1 refused write: Production Firestore writes are disabled while firestore.rules remain deny-all. Emulator-only writes until the founder authorizes a production write gate.",
+      "GATE 5.5E refused emulator write path: production visitor persistence must use the production access guard.",
     );
   }
   if (
@@ -528,7 +595,7 @@ async function requireReadyContext(): Promise<{
   if (mode === "visitor") {
     await ensurePersistenceReady();
   }
-  assertEmulatorWritesAllowed();
+  assertPersistenceAccessAllowed();
   if (!db) {
     throw new Error(
       "Firestore is not ready. Start the configured local Auth/Firestore emulators, or complete production visitor Auth.",
@@ -536,7 +603,15 @@ async function requireReadyContext(): Promise<{
   }
   if (mode === "visitor") {
     const uid = await ensureAnonymousVisitor();
+    if (!uid) {
+      throw new Error("GATE 5.5E refused persistence: authenticated visitor UID required.");
+    }
     return { firestore: db, uid };
+  }
+  if (productionVisitor) {
+    throw new Error(
+      "GATE 5.5E refused persistence: legacy flat issues/ is forbidden in production.",
+    );
   }
   return { firestore: db, uid: null };
 }
@@ -1127,10 +1202,13 @@ export function formatPersistenceError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   const redacted = redactSensitive(message);
   if (/ECONNREFUSED|Failed to fetch|unavailable|404/i.test(redacted)) {
+    if (productionVisitor) {
+      return `${redacted} — Firebase is unreachable from this browser. Check the network connection and retry.`;
+    }
     return `${redacted} — Start the configured local Firestore/Auth emulators and reload.`;
   }
-  if (/permission|PERMISSION_DENIED/i.test(redacted)) {
-    return `${redacted} — Rejected by Firestore Security Rules (visitor isolation / audit protocol / deny-all).`;
+  if (/permission|PERMISSION_DENIED|unauthorized/i.test(redacted)) {
+    return `${redacted} — Rejected by Firebase Security Rules (visitor isolation / audit protocol / deny-all).`;
   }
   if (/GATE 5\.1 refused write|production writes are disabled/i.test(redacted)) {
     return `${redacted} — Production data plane is intentionally closed until the founder authorizes rules + write gate.`;

@@ -143,10 +143,90 @@ describe("GATE 5.1 production configuration", () => {
     const clean = evaluateReleaseBundleSignals(`
       fieldproof-hybrid
       {"VITE_PERSISTENCE_MODE":"visitor","VITE_USE_FIRESTORE_EMULATOR":"false","VITE_E2E_TEST_PROPOSAL":"false","VITE_FIRESTORE_EMULATOR_HOST":""}
-      GATE 5.1 refused write: Production Firestore writes are disabled
+      GATE 5.5E refused production persistence: Anonymous Auth is required.
       connectFirestoreEmulator
     `);
     expect(clean.ok).toBe(true);
     expect(clean.warnings.some((w) => /emulator connector/i.test(w))).toBe(true);
+  });
+});
+
+describe("GATE 5.5E-A release configuration guards", () => {
+  it("rejects any non-empty Storage emulator host or port in production env", () => {
+    for (const extra of [
+      { VITE_STORAGE_EMULATOR_HOST: "127.0.0.1" },
+      { VITE_STORAGE_EMULATOR_PORT: "9199" },
+    ]) {
+      const result = validateProductionBuildEnv({ ...validProdEnv, ...extra });
+      expect(result.ok, JSON.stringify(extra)).toBe(false);
+      expect(result.errors.join(" ")).toMatch(/Storage emulator/);
+    }
+    const cleared = validateProductionBuildEnv({
+      ...validProdEnv,
+      VITE_STORAGE_EMULATOR_HOST: "",
+      VITE_STORAGE_EMULATOR_PORT: "",
+    });
+    expect(cleared.ok).toBe(true);
+  });
+
+  it("still rejects debug/test contamination alongside Storage settings", () => {
+    const result = validateProductionBuildEnv({
+      ...validProdEnv,
+      VITE_E2E_TEST_PROPOSAL: "true",
+      VITE_JUDGE_PROJECT_ID: "demo-fieldproof-judge-integration",
+      VITE_STORAGE_EMULATOR_HOST: "localhost",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.errors.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("flags inlined Storage emulator values in a release bundle", () => {
+    const contaminated = evaluateReleaseBundleSignals(`
+      fieldproof-hybrid
+      {"VITE_STORAGE_EMULATOR_HOST":"127.0.0.1","VITE_STORAGE_EMULATOR_PORT":"9199"}
+    `);
+    expect(contaminated.ok).toBe(false);
+    expect(contaminated.errors.join(" ")).toMatch(/Storage emulator/);
+
+    const cleared = evaluateReleaseBundleSignals(`
+      fieldproof-hybrid
+      {"VITE_STORAGE_EMULATOR_HOST":"","VITE_STORAGE_EMULATOR_PORT":""}
+      GATE 5.5E refused production persistence
+    `);
+    expect(cleared.ok).toBe(true);
+  });
+
+  it("release build script and committed .env.production clear Storage emulator settings", () => {
+    const script = readFileSync(
+      resolve(import.meta.dirname, "..", "scripts", "build-production-release.mjs"),
+      "utf8",
+    );
+    expect(script).toMatch(/VITE_STORAGE_EMULATOR_HOST:\s*""/);
+    expect(script).toMatch(/VITE_STORAGE_EMULATOR_PORT:\s*""/);
+    const envProd = readFileSync(resolve(import.meta.dirname, "..", ".env.production"), "utf8");
+    expect(envProd).toMatch(/^VITE_STORAGE_EMULATOR_HOST=$/m);
+    expect(envProd).toMatch(/^VITE_STORAGE_EMULATOR_PORT=$/m);
+  });
+});
+
+describe("GATE 5.5E-A minified bundle detection", () => {
+  it("detects contamination when Vite minification emits unquoted env keys", () => {
+    for (const inline of [
+      'VITE_USE_FIRESTORE_EMULATOR:"true"',
+      'VITE_PERSISTENCE_MODE:"legacy"',
+      'VITE_E2E_TEST_PROPOSAL:"true"',
+      'VITE_JUDGE_PROJECT_ID:"demo-fieldproof-judge-integration"',
+      'VITE_FIRESTORE_EMULATOR_HOST:"127.0.0.1"',
+      'VITE_AUTH_EMULATOR_HOST:"127.0.0.1"',
+      'VITE_STORAGE_EMULATOR_HOST:"127.0.0.1"',
+      'VITE_STORAGE_EMULATOR_PORT:"9199"',
+    ]) {
+      const result = evaluateReleaseBundleSignals(`fieldproof-hybrid {${inline}}`);
+      expect(result.ok, inline).toBe(false);
+    }
+    const clean = evaluateReleaseBundleSignals(
+      'fieldproof-hybrid {VITE_PERSISTENCE_MODE:"visitor",VITE_USE_FIRESTORE_EMULATOR:"false",VITE_E2E_TEST_PROPOSAL:"false",VITE_FIRESTORE_EMULATOR_HOST:"",VITE_AUTH_EMULATOR_HOST:"",VITE_STORAGE_EMULATOR_HOST:"",VITE_STORAGE_EMULATOR_PORT:"",VITE_JUDGE_PROJECT_ID:""} GATE 5.5E refused production persistence',
+    );
+    expect(clean.ok).toBe(true);
   });
 });

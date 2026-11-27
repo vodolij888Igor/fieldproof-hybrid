@@ -3,7 +3,8 @@
  *
  * Production = real fieldproof-hybrid project, visitor-scoped paths only,
  * no emulators, no demo- backend, no E2E test proposal, no App Check debug.
- * Production writes remain refused until a later founder-authorized write gate.
+ * GATE 5.5E-A: production visitor reads/writes are authorized by deployed
+ * Security Rules (deny-all until a founder-authorized rules gate).
  */
 
 export const PRODUCTION_PROJECT_ID = "fieldproof-hybrid";
@@ -46,6 +47,8 @@ export function hasEmulatorEndpointHints(env: EnvMap): boolean {
       read(env, "VITE_FIRESTORE_EMULATOR_PORT") ||
       read(env, "VITE_AUTH_EMULATOR_HOST") ||
       read(env, "VITE_AUTH_EMULATOR_PORT") ||
+      read(env, "VITE_STORAGE_EMULATOR_HOST") ||
+      read(env, "VITE_STORAGE_EMULATOR_PORT") ||
       read(env, "VITE_JUDGE_PROJECT_ID"),
   );
 }
@@ -101,7 +104,7 @@ export function validateProductionBuildEnv(env: EnvMap): ProductionConfigValidat
 
   if (hasEmulatorEndpointHints(env)) {
     errors.push(
-      "Production builds must not set Auth/Firestore emulator hosts, ports, or VITE_JUDGE_PROJECT_ID.",
+      "Production builds must not set Auth/Firestore/Storage emulator hosts, ports, or VITE_JUDGE_PROJECT_ID.",
     );
   }
 
@@ -169,7 +172,7 @@ export function evaluateReleaseBundleSignals(bundleText: string): {
 
   // Vite inlines import.meta.env values as string literals in the client bundle.
   if (
-    /VITE_USE_FIRESTORE_EMULATOR["']\s*:\s*["']true["']/.test(text) ||
+    /VITE_USE_FIRESTORE_EMULATOR["']?\s*:\s*["']true["']/.test(text) ||
     /VITE_USE_FIRESTORE_EMULATOR["']\s*,\s*["']true["']/.test(text)
   ) {
     errors.push(
@@ -178,12 +181,12 @@ export function evaluateReleaseBundleSignals(bundleText: string): {
   }
 
   const emulatorFlagFalse =
-    /VITE_USE_FIRESTORE_EMULATOR["']\s*:\s*["']false["']/.test(text) ||
+    /VITE_USE_FIRESTORE_EMULATOR["']?\s*:\s*["']false["']/.test(text) ||
     /["']false["']/.test(text); // soft signal; stronger checks below
   void emulatorFlagFalse;
 
   if (
-    /VITE_PERSISTENCE_MODE["']\s*:\s*["']legacy["']/.test(text) ||
+    /VITE_PERSISTENCE_MODE["']?\s*:\s*["']legacy["']/.test(text) ||
     /VITE_PERSISTENCE_MODE["']\s*,\s*["']legacy["']/.test(text)
   ) {
     errors.push(
@@ -192,7 +195,7 @@ export function evaluateReleaseBundleSignals(bundleText: string): {
   }
 
   if (
-    /VITE_E2E_TEST_PROPOSAL["']\s*:\s*["']true["']/.test(text) ||
+    /VITE_E2E_TEST_PROPOSAL["']?\s*:\s*["']true["']/.test(text) ||
     /VITE_E2E_TEST_PROPOSAL["']\s*,\s*["']true["']/.test(text)
   ) {
     errors.push(
@@ -207,7 +210,7 @@ export function evaluateReleaseBundleSignals(bundleText: string): {
   }
 
   if (
-    /VITE_JUDGE_PROJECT_ID["']\s*:\s*["']demo-[^"']+["']/.test(text) ||
+    /VITE_JUDGE_PROJECT_ID["']?\s*:\s*["']demo-[^"']+["']/.test(text) ||
     /VITE_JUDGE_PROJECT_ID["']\s*,\s*["']demo-[^"']+["']/.test(text)
   ) {
     errors.push(
@@ -217,11 +220,19 @@ export function evaluateReleaseBundleSignals(bundleText: string): {
 
   // Active emulator endpoint inlines (empty string is OK / cleared).
   if (
-    /VITE_FIRESTORE_EMULATOR_HOST["']\s*:\s*["'](?!["'])[^"']+["']/.test(text) ||
-    /VITE_AUTH_EMULATOR_HOST["']\s*:\s*["'](?!["'])[^"']+["']/.test(text)
+    /VITE_FIRESTORE_EMULATOR_HOST["']?\s*:\s*["'](?!["'])[^"']+["']/.test(text) ||
+    /VITE_AUTH_EMULATOR_HOST["']?\s*:\s*["'](?!["'])[^"']+["']/.test(text)
   ) {
     errors.push(
       "Release bundle inlines non-empty Auth/Firestore emulator host values.",
+    );
+  }
+  if (
+    /VITE_STORAGE_EMULATOR_HOST["']?\s*:\s*["'](?!["'])[^"']+["']/.test(text) ||
+    /VITE_STORAGE_EMULATOR_PORT["']?\s*:\s*["'](?!["'])[^"']+["']/.test(text)
+  ) {
+    errors.push(
+      "Release bundle inlines non-empty Storage emulator host/port values.",
     );
   }
 
@@ -231,11 +242,11 @@ export function evaluateReleaseBundleSignals(bundleText: string): {
     );
   }
 
-  if (/GATE 5\.1 refused write|production writes are disabled/i.test(text)) {
-    // Positive signal that the production write gate string exists.
+  if (/GATE 5\.5E refused production persistence/.test(text)) {
+    // Positive signal that the production visitor access guard is compiled in.
   } else {
     warnings.push(
-      "Could not find production write-gate refusal string in bundle (may be minified differently).",
+      "Could not find production visitor access-guard string in bundle (may be minified differently).",
     );
   }
 

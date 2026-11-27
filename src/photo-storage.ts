@@ -1,6 +1,11 @@
 /**
- * GATE 5.4C — Firebase Storage client for visitor photo evidence (emulator-first).
- * Production Storage remains deny-all; this module refuses production writes.
+ * GATE 5.4C / 5.5E-A — Firebase Storage client for visitor photo evidence.
+ *
+ * DEV: isolated Storage emulator on the demo- judge app only.
+ * PROD: getStorage() on the verified fieldproof-hybrid primary app, never an
+ *   emulator, only after production Anonymous Auth. Object access is authorized
+ *   server-side by deployed Storage Security Rules (deny-all rejects everything);
+ *   failures are reported honestly and never replaced by synthetic photos.
  */
 
 import {
@@ -19,14 +24,33 @@ import {
   type PhotoEvidenceMime,
   type PhotoEvidenceStatus,
 } from "./domain/photo-evidence";
-import { getJudgeFirebaseApp, getVisitorAuthStatus } from "./visitor-auth";
+import { detectImageMimeFromSignature } from "./domain/user-image";
+import {
+  getJudgeFirebaseApp,
+  getVisitorAuthBackend,
+  getVisitorAuthStatus,
+} from "./visitor-auth";
+import { isViteProductionBuild } from "./persistence-mode";
+import { assertProductionProjectId } from "./production-config";
 import { redactSensitive } from "./redact";
 
 const DEFAULT_STORAGE_EMULATOR_PORT = 9199;
 
 let storage: FirebaseStorage | null = null;
 let storageEmulatorConnected = false;
-let productionStorageBlocked = false;
+/** "emulator" = isolated DEV judge Storage; "production" = real bucket, no emulator. */
+let storageBackend: "emulator" | "production" | null = null;
+let productionStorageError: string | null = null;
+
+function isStorageReady(): boolean {
+  if (!storage) {
+    return false;
+  }
+  if (storageBackend === "production") {
+    return !storageEmulatorConnected;
+  }
+  return storageBackend === "emulator" && storageEmulatorConnected;
+}
 
 function readOptionalEnv(key: string): string {
   const value = import.meta.env[key];
@@ -38,12 +62,15 @@ export function getPhotoStorageStatus(): {
   usingEmulator: boolean;
   message: string;
 } {
-  if (productionStorageBlocked) {
+  if (productionStorageError) {
+    return { ready: false, usingEmulator: false, message: productionStorageError };
+  }
+  if (storage && storageBackend === "production") {
     return {
-      ready: false,
+      ready: isStorageReady(),
       usingEmulator: false,
       message:
-        "Production Storage writes are refused while storage.rules remain deny-all.",
+        "Production Storage configured (visitor-scoped paths; access enforced by deployed Storage Security Rules).",
     };
   }
   if (!storage) {
@@ -62,9 +89,77 @@ export function getPhotoStorageStatus(): {
   };
 }
 
+function failProductionStorage(error: string): { ok: false; error: string } {
+  storage = null;
+  storageBackend = null;
+  storageEmulatorConnected = false;
+  productionStorageError = error;
+  return { ok: false, error };
+}
+
 /**
- * Initialize Storage for visitor emulator mode only.
- * Legacy mode and production builds must not gain write capability here.
+ * GATE 5.5E-A — production Storage on the verified primary Firebase app.
+ * Never calls connectStorageEmulator. Fails closed on any emulator hint.
+ */
+function initializeProductionPhotoStorage(options?: {
+  app?: FirebaseApp;
+  host?: string;
+  port?: number;
+}): { ok: true } | { ok: false; error: string } {
+  if (storage && storageBackend === "production" && !storageEmulatorConnected) {
+    return { ok: true };
+  }
+  if (options?.host || options?.port) {
+    return failProductionStorage(
+      "GATE 5.5E refused production Storage: emulator host/port overrides are forbidden in production.",
+    );
+  }
+  if (
+    readOptionalEnv("VITE_STORAGE_EMULATOR_HOST") ||
+    readOptionalEnv("VITE_STORAGE_EMULATOR_PORT")
+  ) {
+    return failProductionStorage(
+      "GATE 5.5E refused production Storage: VITE_STORAGE_EMULATOR_HOST/PORT must be empty in production builds.",
+    );
+  }
+  if (getVisitorAuthBackend() !== "production") {
+    return failProductionStorage(
+      "GATE 5.5E refused production Storage: production Anonymous Auth is not configured.",
+    );
+  }
+  const primaryApp = getJudgeFirebaseApp();
+  const app = options?.app ?? primaryApp;
+  if (!app || (primaryApp && app !== primaryApp)) {
+    return failProductionStorage(
+      "GATE 5.5E refused production Storage: only the verified primary Firebase app may be used.",
+    );
+  }
+  try {
+    assertProductionProjectId(String(app.options?.projectId ?? ""));
+  } catch (err) {
+    return failProductionStorage(err instanceof Error ? err.message : String(err));
+  }
+  if (!String(app.options?.storageBucket ?? "").trim()) {
+    return failProductionStorage(
+      "GATE 5.5E refused production Storage: storageBucket is missing from the Firebase config.",
+    );
+  }
+  try {
+    storage = getStorage(app);
+    storageBackend = "production";
+    storageEmulatorConnected = false;
+    productionStorageError = null;
+    return { ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return failProductionStorage(redactSensitive(message));
+  }
+}
+
+/**
+ * Initialize Storage for visitor photo evidence.
+ * PROD: production branch only (no emulator). DEV: isolated Storage emulator.
+ * Legacy mode (no Auth UID) never gains Storage capability.
  */
 export function initializePhotoStorage(options?: {
   app?: FirebaseApp;
@@ -84,13 +179,15 @@ export function initializePhotoStorage(options?: {
     }
   }
 
-  if (import.meta.env.PROD && !import.meta.env.DEV) {
-    productionStorageBlocked = true;
-    storage = null;
+  if (isViteProductionBuild()) {
+    return initializeProductionPhotoStorage(options);
+  }
+
+  if (getVisitorAuthBackend() === "production") {
     return {
       ok: false,
       error:
-        "GATE 5.4C refused production Storage init: deployable storage.rules are deny-all.",
+        "GATE 5.5E refused Storage emulator init: production visitor Auth is configured.",
     };
   }
 
@@ -111,6 +208,7 @@ export function initializePhotoStorage(options?: {
 
   try {
     storage = getStorage(app);
+    storageBackend = "emulator";
     try {
       connectStorageEmulator(storage, host, port);
       storageEmulatorConnected = true;
@@ -118,6 +216,7 @@ export function initializePhotoStorage(options?: {
       const message = err instanceof Error ? err.message : String(err);
       if (!/already been|has already been/i.test(message)) {
         storage = null;
+        storageBackend = null;
         return {
           ok: false,
           error: redactSensitive(
@@ -187,7 +286,23 @@ export async function uploadPhotoEvidenceObject(args: {
     };
   }
 
-  if (!storage || !storageEmulatorConnected) {
+  const signatureMime = detectImageMimeFromSignature(args.bytes);
+  if (signatureMime !== validated.contentType) {
+    return {
+      ok: false,
+      status: "upload_failed",
+      storagePath: null,
+      contentType: null,
+      byteLength: null,
+      uploadedAt: null,
+      boundIssueId: null,
+      error: signatureMime
+        ? "Photo bytes do not match the declared JPEG/PNG type; not uploaded."
+        : "Photo bytes are not a readable JPEG or PNG signature; not uploaded.",
+    };
+  }
+
+  if (!isStorageReady()) {
     const init = initializePhotoStorage();
     if (!init.ok) {
       return {
@@ -202,7 +317,7 @@ export async function uploadPhotoEvidenceObject(args: {
       };
     }
   }
-  if (!storage) {
+  if (!storage || !isStorageReady()) {
     return {
       ok: false,
       status: "upload_failed",
@@ -293,13 +408,13 @@ export async function resolvePhotoEvidenceDownloadUrl(args: {
   if (!bind.ok) {
     return { ok: false, error: bind.error };
   }
-  if (!storage || !storageEmulatorConnected) {
+  if (!isStorageReady()) {
     const init = initializePhotoStorage();
     if (!init.ok) {
       return { ok: false, error: init.error };
     }
   }
-  if (!storage) {
+  if (!storage || !isStorageReady()) {
     return { ok: false, error: "Storage is not ready." };
   }
   try {
@@ -309,4 +424,12 @@ export async function resolvePhotoEvidenceDownloadUrl(args: {
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: redactSensitive(message) };
   }
+}
+
+/** Test-only: reset module singletons between suites. */
+export function resetPhotoStorageForTests(): void {
+  storage = null;
+  storageEmulatorConnected = false;
+  storageBackend = null;
+  productionStorageError = null;
 }

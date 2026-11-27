@@ -4,8 +4,8 @@
  * legacy (default DEV): flat issues/ on founder/dev Firestore emulator (:8080 by default).
  * visitor + DEV: Anonymous Auth + visitors/{uid}/issues under isolated judge emulators.
  * visitor + PROD: real fieldproof-hybrid Auth/Firestore, visitor-scoped paths only,
- *   no emulators, no legacy flat writes, production writes remain client-refused
- *   while deployable firestore.rules stay deny-all.
+ *   no emulators, no legacy flat paths; requests authorized by deployed
+ *   Security Rules (deny-all until a founder-authorized rules gate).
  *
  * Never silently redirects founder :8080 into visitor/judge mode.
  * Never uses demo- projects as production backends.
@@ -84,6 +84,8 @@ export function resolvePersistenceRuntime(
     VITE_FIRESTORE_EMULATOR_PORT: readOptionalEnv("VITE_FIRESTORE_EMULATOR_PORT"),
     VITE_AUTH_EMULATOR_HOST: readOptionalEnv("VITE_AUTH_EMULATOR_HOST"),
     VITE_AUTH_EMULATOR_PORT: readOptionalEnv("VITE_AUTH_EMULATOR_PORT"),
+    VITE_STORAGE_EMULATOR_HOST: readOptionalEnv("VITE_STORAGE_EMULATOR_HOST"),
+    VITE_STORAGE_EMULATOR_PORT: readOptionalEnv("VITE_STORAGE_EMULATOR_PORT"),
     VITE_JUDGE_PROJECT_ID: readOptionalEnv("VITE_JUDGE_PROJECT_ID"),
     VITE_E2E_TEST_PROPOSAL: readOptionalEnv("VITE_E2E_TEST_PROPOSAL"),
     VITE_FIREBASE_PROJECT_ID: readOptionalEnv("VITE_FIREBASE_PROJECT_ID"),

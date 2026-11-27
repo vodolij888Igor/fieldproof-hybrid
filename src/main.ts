@@ -15,6 +15,7 @@ import {
   type DeviceModelInitResult,
   type InferenceTestResult,
 } from "./ai-test";
+import { isProductionVisitorPersistence } from "./issue-persistence";
 import { ensureDemoSampleIssues } from "./demo-sample-init";
 import { formatConfiguredProjectLabel } from "./domain/firestore-load-honesty";
 import { initializeGate41Ui } from "./gate41-ui";
@@ -298,7 +299,9 @@ function bootstrap(): void {
       setBusy(false);
       const persistNote =
         persistence.mode === "visitor"
-          ? " Persistence: visitor-scoped judge emulators (Anonymous Auth)."
+          ? isProductionVisitorPersistence()
+            ? " Persistence: production visitor-scoped Firestore (Anonymous Auth; access enforced by deployed Security Rules)."
+            : " Persistence: visitor-scoped judge emulators (Anonymous Auth)."
           : " Persistence: legacy Firestore emulator (flat issues/).";
       // Mount UI listeners before demo sample ensure so issues-changed refreshes apply.
       initializeProductShell();

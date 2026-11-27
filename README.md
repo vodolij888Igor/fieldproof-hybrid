@@ -28,7 +28,7 @@ Hosting deployment and **not** the future KOSYLORD SYSTEMS commercial product.
 | Local Chrome + Firebase emulators (Confirm/Save, lifecycle, visitor photos) | Functional (founder-accepted) |
 | Unit tests + production build verify | Functional |
 | Deployable `firestore.rules` / `storage.rules` | **Deny-all** |
-| Client production Firestore / Storage writes | **Refused** while deny-all remains |
+| Client production Firestore / Storage path | **Implemented, code only** (GATE 5.5E-A): visitor-scoped `visitors/{uid}/…` after real Anonymous Auth; no emulator, no legacy flat paths. **Not verified live.** Every request is currently rejected server-side by the deny-all rules |
 | Firebase Hosting / public judge URL | **Not verified** — do not claim production Hosting |
 | Devpost submission package | Separate founder gate |
 
@@ -69,7 +69,7 @@ On-device inference requires **desktop Chrome ≥ 139** and the Prompt API multi
 | --- | --- |
 | **Visitor** (Anonymous Auth + judge Auth/Firestore/Storage emulators) | **Persisted** in Storage; Firestore keeps references + `photoEvidenceStatus` (never raw base64 in Firestore) |
 | **Legacy** founder Firestore emulator (`:8080`, no Auth UID) | Photo Storage **not available** — status `legacy_unavailable` / honest “Photo not stored” |
-| **Production build** (current) | Storage init / writes **refused**; deployable Storage rules deny-all |
+| **Production build** (current) | Real Storage path on the production app (never an emulator); uploads are **denied** by the deployed deny-all Storage rules and reported as `upload_failed` (no fake success) |
 
 Synthetic fixture illustrations remain available via fixture ids and are labeled **Example** — they never substitute for a missing user upload.
 
@@ -221,6 +221,6 @@ Cloud calls still require a valid App Check token and may incur quota/billing on
 - Synthetic / licensed demo assets only in the publication tree
 - No employer/client field photos in the intended public commit
 - No credentials or App Check debug token values in git
-- No production Firestore/Storage writes from the current client while deny-all remains
+- Production Firestore/Storage access is limited client-side to the authenticated visitor's own paths; server-side, the deployed deny-all rules still reject every request until a founder-authorized rules gate
 - Demo actor names/roles are **simulations**, not authorization
 - AI proposals are unverified; humans own Confirm and lifecycle decisions

@@ -50,7 +50,7 @@ function evaluateReleaseBundleSignals(bundleText) {
     );
   }
   if (
-    /VITE_USE_FIRESTORE_EMULATOR["']\s*:\s*["']true["']/.test(bundleText) ||
+    /VITE_USE_FIRESTORE_EMULATOR["']?\s*:\s*["']true["']/.test(bundleText) ||
     /VITE_USE_FIRESTORE_EMULATOR["']\s*,\s*["']true["']/.test(bundleText)
   ) {
     localErrors.push(
@@ -58,7 +58,7 @@ function evaluateReleaseBundleSignals(bundleText) {
     );
   }
   if (
-    /VITE_PERSISTENCE_MODE["']\s*:\s*["']legacy["']/.test(bundleText) ||
+    /VITE_PERSISTENCE_MODE["']?\s*:\s*["']legacy["']/.test(bundleText) ||
     /VITE_PERSISTENCE_MODE["']\s*,\s*["']legacy["']/.test(bundleText)
   ) {
     localErrors.push(
@@ -66,7 +66,7 @@ function evaluateReleaseBundleSignals(bundleText) {
     );
   }
   if (
-    /VITE_E2E_TEST_PROPOSAL["']\s*:\s*["']true["']/.test(bundleText) ||
+    /VITE_E2E_TEST_PROPOSAL["']?\s*:\s*["']true["']/.test(bundleText) ||
     /VITE_E2E_TEST_PROPOSAL["']\s*,\s*["']true["']/.test(bundleText)
   ) {
     localErrors.push(
@@ -79,7 +79,7 @@ function evaluateReleaseBundleSignals(bundleText) {
     );
   }
   if (
-    /VITE_JUDGE_PROJECT_ID["']\s*:\s*["']demo-[^"']+["']/.test(bundleText) ||
+    /VITE_JUDGE_PROJECT_ID["']?\s*:\s*["']demo-[^"']+["']/.test(bundleText) ||
     /VITE_JUDGE_PROJECT_ID["']\s*,\s*["']demo-[^"']+["']/.test(bundleText)
   ) {
     localErrors.push(
@@ -87,13 +87,21 @@ function evaluateReleaseBundleSignals(bundleText) {
     );
   }
   if (
-    /VITE_FIRESTORE_EMULATOR_HOST["']\s*:\s*["'](?!["'])[^"']+["']/.test(
+    /VITE_FIRESTORE_EMULATOR_HOST["']?\s*:\s*["'](?!["'])[^"']+["']/.test(
       bundleText,
     ) ||
-    /VITE_AUTH_EMULATOR_HOST["']\s*:\s*["'](?!["'])[^"']+["']/.test(bundleText)
+    /VITE_AUTH_EMULATOR_HOST["']?\s*:\s*["'](?!["'])[^"']+["']/.test(bundleText)
   ) {
     localErrors.push(
       "Release bundle inlines non-empty Auth/Firestore emulator host values.",
+    );
+  }
+  if (
+    /VITE_STORAGE_EMULATOR_HOST["']?\s*:\s*["'](?!["'])[^"']+["']/.test(bundleText) ||
+    /VITE_STORAGE_EMULATOR_PORT["']?\s*:\s*["'](?!["'])[^"']+["']/.test(bundleText)
+  ) {
+    localErrors.push(
+      "Release bundle inlines non-empty Storage emulator host/port values.",
     );
   }
   if (
@@ -104,11 +112,9 @@ function evaluateReleaseBundleSignals(bundleText) {
       "Bundle still contains DEV emulator connector references; PROD runtime must keep them disabled.",
     );
   }
-  if (
-    !/GATE 5\.1 refused write|production writes are disabled/i.test(bundleText)
-  ) {
+  if (!/GATE 5\.5E refused production persistence/.test(bundleText)) {
     localWarnings.push(
-      "Could not find production write-gate refusal string in bundle (may be minified differently).",
+      "Could not find production visitor access-guard string in bundle (may be minified differently).",
     );
   }
   return { errors: localErrors, warnings: localWarnings };
@@ -206,24 +212,25 @@ if (!existsSync(DIST) || !existsSync(join(DIST, "index.html"))) {
   for (const w of signals.warnings) warn(w);
 
   if (releaseBuild) {
-    if (/VITE_USE_FIRESTORE_EMULATOR["']\s*:\s*["']true["']/.test(blob)) {
+    if (/VITE_USE_FIRESTORE_EMULATOR["']?\s*:\s*["']true["']/.test(blob)) {
       fail("Release build still inlines emulator enabled=true.");
     }
-    if (/VITE_E2E_TEST_PROPOSAL["']\s*:\s*["']true["']/.test(blob)) {
+    if (/VITE_E2E_TEST_PROPOSAL["']?\s*:\s*["']true["']/.test(blob)) {
       fail("Release build inlines E2E test proposal enabled.");
     }
-    if (/VITE_PERSISTENCE_MODE["']\s*:\s*["']legacy["']/.test(blob)) {
+    if (/VITE_PERSISTENCE_MODE["']?\s*:\s*["']legacy["']/.test(blob)) {
       fail("Release build inlines legacy persistence mode.");
     }
     if (
-      /VITE_PERSISTENCE_MODE["']\s*:\s*["']/.test(blob) &&
-      !/VITE_PERSISTENCE_MODE["']\s*:\s*["']visitor["']/.test(blob)
+      /VITE_PERSISTENCE_MODE["']?\s*:\s*["']/.test(blob) &&
+      !/VITE_PERSISTENCE_MODE["']?\s*:\s*["']visitor["']/.test(blob)
     ) {
       fail("Release build persistence mode inline is not visitor.");
     }
     if (
-      /VITE_FIRESTORE_EMULATOR_HOST["']\s*:\s*["']127\.0\.0\.1["']/.test(blob) ||
-      /VITE_AUTH_EMULATOR_HOST["']\s*:\s*["']127\.0\.0\.1["']/.test(blob)
+      /VITE_FIRESTORE_EMULATOR_HOST["']?\s*:\s*["']127\.0\.0\.1["']/.test(blob) ||
+      /VITE_AUTH_EMULATOR_HOST["']?\s*:\s*["']127\.0\.0\.1["']/.test(blob) ||
+      /VITE_STORAGE_EMULATOR_HOST["']?\s*:\s*["']127\.0\.0\.1["']/.test(blob)
     ) {
       fail("Release build inlines localhost emulator hosts.");
     }
