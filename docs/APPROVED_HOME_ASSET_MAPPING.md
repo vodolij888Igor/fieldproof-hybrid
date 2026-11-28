@@ -1,6 +1,6 @@
 # Approved Home Asset Mapping
 
-**Status:** Founder-supplied graphic assets for Home visual fidelity.
+**Status:** Founder-approved Home graphic assets for competition visual fidelity.
 **Directory:** `public/approved-home/`
 **Rule:** Use these browser paths in the live Home UI. Do not substitute alternate photographs.
 
@@ -8,7 +8,7 @@
 
 | Role | Source file | Browser URL | Rendered element |
 | --- | --- | --- | --- |
-| Hero worker photo | `hero-approved-worker.jpg` | `/approved-home/hero-approved-worker.jpg` | `.home-hero-media img` |
+| Hero worker photo | `hero-approved-worker.jpg` (1280×720; exact bytes of `public/demo-assets/home-hero-worker.jpg`, Cursor GenerateImage synthetic 2026-11-21; founder-approved competition use 2026-11-28) | `/approved-home/hero-approved-worker.jpg` | `.home-hero-media img` |
 | Capture Issue card photo | `capture-card-photo.png` | `/approved-home/capture-card-photo.png` | `.home-feature-card[data-workspace-jump="capture"] .home-feature-photo` |
 | Issue Board card photo | `board-card-photo.png` | `/approved-home/board-card-photo.png` | `.home-feature-card[data-workspace-jump="board"] .home-feature-photo` |
 | Diagnostics card photo | `diagnostics-card-photo.png` | `/approved-home/diagnostics-card-photo.png` | `.home-feature-card[data-workspace-jump="diagnostics"] .home-feature-photo` |

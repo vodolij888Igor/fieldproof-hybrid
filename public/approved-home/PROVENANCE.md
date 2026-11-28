@@ -1,12 +1,12 @@
 # Approved Home assets — provenance
 
-Founder-supplied photographic and brand surfaces for Home visual fidelity.
+Founder-approved Home visual surfaces for FieldProof Hybrid competition release.
 See `docs/APPROVED_HOME_ASSET_MAPPING.md` for the live URL → element mapping.
 
 | File | Role | Current pixels | Notes |
 | --- | --- | --- | --- |
 | `brand-mark.png` | Geometric turquoise mark (preserve current corrected logo) | 176×208 | Do not replace |
-| `hero-approved-worker.jpg` | Hero right photograph | 486×197 | Matches `hero-photo-reference.jpeg`; soft at large DPR |
+| `hero-approved-worker.jpg` | Hero right photograph | 1280×720 | **GATE 6.3G-A (2026-11-28):** exact byte copy of `public/demo-assets/home-hero-worker.jpg`. Source: Cursor `GenerateImage` synthetic AI photo created for this project on 2026-11-21. Founder approved competition publication use on 2026-11-28. Illustrative imagery only — **not** real construction-site evidence. The previous reference-derived hero (matched `hero-photo-reference.jpeg` at 486×197) is **no longer** the live Home asset at this path. Older bytes may remain in Git history. |
 | `capture-card-photo.png` | Capture Issue card photograph | 720×900 | Regenerated from `public/demo-assets/home-card-capture.jpg` (1152×864) — phone/hand subject |
 | `board-card-photo.png` | Issue Board card photograph | 720×900 | Regenerated from `public/demo-assets/home-card-board.jpg` (1152×864) — scaffolding |
 | `diagnostics-card-photo.png` | Diagnostics card photograph | 720×900 | Regenerated from `public/demo-assets/home-card-diagnostics.jpg` (1152×864) — full laptop |
