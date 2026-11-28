@@ -1,5 +1,6 @@
 /**
- * GATE 5.4C — adversarial Storage rules tests (visitor-scoped candidate rules).
+ * GATE 5.4C / 6.2 — adversarial Storage rules tests.
+ * GATE 6.2: loads the DEPLOYABLE storage.rules (firebase.json target).
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -9,13 +10,13 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { ref, uploadBytes, getBytes } from "firebase/storage";
+import { deleteObject, getBytes, getMetadata, listAll, ref, uploadBytes } from "firebase/storage";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const PROJECT_ID = "demo-fieldproof-storage-rules";
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.FIREBASE_STORAGE_EMULATOR_PORT || "9199");
-const RULES_PATH = resolve(process.cwd(), "storage.judge.rules");
+const RULES_PATH = resolve(process.cwd(), "storage.rules");
 
 function tinyPng(): Uint8Array {
   // Minimal valid 1x1 PNG
@@ -27,7 +28,7 @@ function tinyPng(): Uint8Array {
   );
 }
 
-describe("GATE 5.4C storage.judge.rules", () => {
+describe("GATE 5.4C / 6.2 deployable storage.rules", () => {
   let testEnv: RulesTestEnvironment;
 
   beforeAll(async () => {
@@ -131,5 +132,112 @@ describe("GATE 5.4C storage.judge.rules", () => {
         { contentType: "image/png" },
       ),
     );
+  });
+  // ---------------------------------------------------------------------
+  // GATE 6.2 regression tests (production hardening)
+  // ---------------------------------------------------------------------
+  const OWN_JPG = "visitors/uidA/issues/issue1/evidence/original.jpg";
+  const OWN_PNG = "visitors/uidA/issues/issue1/evidence/original.png";
+
+  async function seedOwnPng() {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await uploadBytes(ref(ctx.storage(), OWN_PNG), tinyPng(), {
+        contentType: "image/png",
+      });
+    });
+  }
+
+  it("GATE 6.2 denies unauthenticated read of existing evidence", async () => {
+    await seedOwnPng();
+    const storage = testEnv.unauthenticatedContext().storage();
+    await assertFails(getBytes(ref(storage, OWN_PNG)));
+    await assertFails(getMetadata(ref(storage, OWN_PNG)));
+  });
+
+  it("GATE 6.2 accepts the product client's custom metadata and allows owner retry overwrite", async () => {
+    const storage = testEnv.authenticatedContext("uidA").storage();
+    const meta = {
+      contentType: "image/png",
+      customMetadata: {
+        issueId: "issue1",
+        originalFileName: "worker.png",
+        boundIssueId: "issue1",
+      },
+    };
+    await assertSucceeds(uploadBytes(ref(storage, OWN_PNG), tinyPng(), meta));
+    // Retry after a failed Firestore reference write re-uploads the same object.
+    await assertSucceeds(uploadBytes(ref(storage, OWN_PNG), tinyPng(), meta));
+  });
+
+  it("GATE 6.2 rejects custom metadata binding a different issue or extra keys", async () => {
+    const storage = testEnv.authenticatedContext("uidA").storage();
+    await assertFails(
+      uploadBytes(ref(storage, OWN_PNG), tinyPng(), {
+        contentType: "image/png",
+        customMetadata: { issueId: "issue1", boundIssueId: "other-issue" },
+      }),
+    );
+    await assertFails(
+      uploadBytes(ref(storage, OWN_PNG), tinyPng(), {
+        contentType: "image/png",
+        customMetadata: { issueId: "issue1", role: "admin" },
+      }),
+    );
+    await assertFails(
+      uploadBytes(ref(storage, OWN_PNG), tinyPng(), {
+        contentType: "image/png",
+        customMetadata: { originalFileName: "x".repeat(181) },
+      }),
+    );
+  });
+
+  it("GATE 6.2 rejects MIME/file-name mismatch and empty objects", async () => {
+    const storage = testEnv.authenticatedContext("uidA").storage();
+    await assertFails(
+      uploadBytes(ref(storage, OWN_JPG), tinyPng(), { contentType: "image/png" }),
+    );
+    await assertFails(
+      uploadBytes(ref(storage, OWN_PNG), tinyPng(), { contentType: "image/jpeg" }),
+    );
+    await assertFails(
+      uploadBytes(ref(storage, OWN_PNG), new Uint8Array(0), { contentType: "image/png" }),
+    );
+    await assertFails(
+      uploadBytes(ref(storage, OWN_PNG), tinyPng(), { contentType: "text/html" }),
+    );
+  });
+
+  it("GATE 6.2 denies delete by owner, other visitor, and unauthenticated", async () => {
+    await seedOwnPng();
+    await assertFails(
+      deleteObject(ref(testEnv.authenticatedContext("uidA").storage(), OWN_PNG)),
+    );
+    await assertFails(
+      deleteObject(ref(testEnv.authenticatedContext("uidB").storage(), OWN_PNG)),
+    );
+    await assertFails(
+      deleteObject(ref(testEnv.unauthenticatedContext().storage(), OWN_PNG)),
+    );
+  });
+
+  it("GATE 6.2 denies bucket-wide and cross-visitor listing", async () => {
+    await seedOwnPng();
+    await assertFails(listAll(ref(testEnv.authenticatedContext("uidB").storage(), "visitors/uidA")));
+    await assertFails(listAll(ref(testEnv.authenticatedContext("uidA").storage(), "")));
+    await assertFails(listAll(ref(testEnv.unauthenticatedContext().storage(), "visitors")));
+  });
+
+  it("GATE 6.2 denies writes outside the evidence folder, even under own UID", async () => {
+    const storage = testEnv.authenticatedContext("uidA").storage();
+    for (const path of [
+      "visitors/uidA/profile.png",
+      "visitors/uidA/issues/issue1/original.png",
+      "visitors/uidA/issues/issue1/evidence/sub/original.png",
+      "visitors/uidA/issues/issue1/evidence/original.PNG",
+    ]) {
+      await assertFails(
+        uploadBytes(ref(storage, path), tinyPng(), { contentType: "image/png" }),
+      );
+    }
   });
 });

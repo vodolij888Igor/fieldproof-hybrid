@@ -16,6 +16,7 @@ import {
   type InferenceTestResult,
 } from "./ai-test";
 import { isProductionVisitorPersistence } from "./issue-persistence";
+import { confirmDiagnosticRun, type CloudCapableMode } from "./domain/cloud-consent";
 import { ensureDemoSampleIssues } from "./demo-sample-init";
 import { formatConfiguredProjectLabel } from "./domain/firestore-load-honesty";
 import { initializeGate41Ui } from "./gate41-ui";
@@ -204,10 +205,34 @@ async function onInitDeviceModel(): Promise<void> {
   }
 }
 
+function diagnosticModeKey(mode: InferenceMode): CloudCapableMode {
+  switch (mode) {
+    case InferenceMode.ONLY_ON_DEVICE:
+      return "only_on_device";
+    case InferenceMode.ONLY_IN_CLOUD:
+      return "only_in_cloud";
+    case InferenceMode.PREFER_IN_CLOUD:
+      return "prefer_in_cloud";
+    default:
+      return "prefer_on_device";
+  }
+}
+
 async function runLabeledTest(
   label: string,
+  mode: InferenceMode,
   runner: () => Promise<InferenceTestResult>,
 ): Promise<void> {
+  // GATE 6.2: cloud-capable diagnostics (C, D, G, I, K) are real, billable cloud
+  // requests — require explicit confirmation on every click. On-device-only never prompts.
+  if (
+    !confirmDiagnosticRun(label, diagnosticModeKey(mode), (message) =>
+      window.confirm(message),
+    )
+  ) {
+    appendResults(`${label} cancelled — no cloud request was sent.`);
+    return;
+  }
   lastRequestedMode = label;
   renderDiagnostics({ inferenceSource: "pending…" });
   setBusy(true);
@@ -339,53 +364,53 @@ function bootstrap(): void {
     void onInitDeviceModel();
   });
   btnOnlyOnDevice?.addEventListener("click", () => {
-    void runLabeledTest("B. ONLY_ON_DEVICE", () =>
+    void runLabeledTest("B. ONLY_ON_DEVICE", InferenceMode.ONLY_ON_DEVICE, () =>
       runInferenceTest(InferenceMode.ONLY_ON_DEVICE),
     );
   });
   btnOnlyInCloud?.addEventListener("click", () => {
-    void runLabeledTest("C. ONLY_IN_CLOUD", () =>
+    void runLabeledTest("C. ONLY_IN_CLOUD", InferenceMode.ONLY_IN_CLOUD, () =>
       runInferenceTest(InferenceMode.ONLY_IN_CLOUD),
     );
   });
   btnPreferOnDevice?.addEventListener("click", () => {
-    void runLabeledTest("D. PREFER_ON_DEVICE", () =>
+    void runLabeledTest("D. PREFER_ON_DEVICE", InferenceMode.PREFER_ON_DEVICE, () =>
       runInferenceTest(InferenceMode.PREFER_ON_DEVICE),
     );
   });
 
   btnJpegOnDevice?.addEventListener("click", () => {
-    void runLabeledTest("E. JPEG ONLY_ON_DEVICE", () =>
+    void runLabeledTest("E. JPEG ONLY_ON_DEVICE", InferenceMode.ONLY_ON_DEVICE, () =>
       runImageInferenceTest(InferenceMode.ONLY_ON_DEVICE, "image/jpeg"),
     );
   });
   btnPngOnDevice?.addEventListener("click", () => {
-    void runLabeledTest("F. PNG ONLY_ON_DEVICE", () =>
+    void runLabeledTest("F. PNG ONLY_ON_DEVICE", InferenceMode.ONLY_ON_DEVICE, () =>
       runImageInferenceTest(InferenceMode.ONLY_ON_DEVICE, "image/png"),
     );
   });
   btnJpegInCloud?.addEventListener("click", () => {
-    void runLabeledTest("G. JPEG ONLY_IN_CLOUD", () =>
+    void runLabeledTest("G. JPEG ONLY_IN_CLOUD", InferenceMode.ONLY_IN_CLOUD, () =>
       runImageInferenceTest(InferenceMode.ONLY_IN_CLOUD, "image/jpeg"),
     );
   });
   btnJsonOnDevice?.addEventListener("click", () => {
-    void runLabeledTest("H. Structured JSON ONLY_ON_DEVICE", () =>
+    void runLabeledTest("H. Structured JSON ONLY_ON_DEVICE", InferenceMode.ONLY_ON_DEVICE, () =>
       runStructuredJsonTest(InferenceMode.ONLY_ON_DEVICE),
     );
   });
   btnJsonInCloud?.addEventListener("click", () => {
-    void runLabeledTest("I. Structured JSON ONLY_IN_CLOUD", () =>
+    void runLabeledTest("I. Structured JSON ONLY_IN_CLOUD", InferenceMode.ONLY_IN_CLOUD, () =>
       runStructuredJsonTest(InferenceMode.ONLY_IN_CLOUD),
     );
   });
   btnCombinedOnDevice?.addEventListener("click", () => {
-    void runLabeledTest("J. Combined JPEG + JSON ONLY_ON_DEVICE", () =>
+    void runLabeledTest("J. Combined JPEG + JSON ONLY_ON_DEVICE", InferenceMode.ONLY_ON_DEVICE, () =>
       runCombinedJpegStructuredTest(InferenceMode.ONLY_ON_DEVICE),
     );
   });
   btnCombinedInCloud?.addEventListener("click", () => {
-    void runLabeledTest("K. Combined JPEG + JSON ONLY_IN_CLOUD", () =>
+    void runLabeledTest("K. Combined JPEG + JSON ONLY_IN_CLOUD", InferenceMode.ONLY_IN_CLOUD, () =>
       runCombinedJpegStructuredTest(InferenceMode.ONLY_IN_CLOUD),
     );
   });

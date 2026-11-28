@@ -6,6 +6,7 @@ import { redactSensitive } from "./redact";
 import { buildAnalyzePrompt } from "./domain/analyze-prompt";
 import {
   classifyAnalyzeError,
+  classifyCloudConsentRequired,
   classifyInvalidProposalFailure,
   mayAutoInvokeCloudAfterFailure,
   type AnalyzeErrorClassification,
@@ -18,6 +19,7 @@ import {
   type WorkerCaptureInput,
 } from "./domain/issue";
 import { bytesToBase64 } from "./domain/user-image";
+import { CLOUD_CONSENT_REQUIRED_DETAIL, modeMayUseCloud } from "./domain/cloud-consent";
 
 export { buildAnalyzePrompt } from "./domain/analyze-prompt";
 export {
@@ -103,13 +105,25 @@ function failureFromClassification(
 /**
  * Run Hybrid Analyze. Cloud recovery must pass mode: "only_in_cloud" after explicit user consent.
  * This function never auto-switches to cloud after an on-device runtime error.
+ *
+ * GATE 6.2: both supported modes can be processed in the cloud (PREFER_ON_DEVICE
+ * falls back to cloud automatically when no on-device model is available), so
+ * callers must pass cloudConsent: true after the user accepted the disclosure.
+ * Without it, nothing is sent and no model is created.
  */
 export async function analyzeIssueWithHybridAi(
   input: WorkerCaptureInput,
   payload: AnalyzeImagePayload = {},
-  options: { mode?: AnalyzeModeChoice } = {},
+  options: { mode?: AnalyzeModeChoice; cloudConsent?: boolean } = {},
 ): Promise<AnalyzeResult> {
   const requestedMode: AnalyzeModeChoice = options.mode ?? "prefer_on_device";
+  if (modeMayUseCloud(requestedMode) && options.cloudConsent !== true) {
+    return failureFromClassification(
+      classifyCloudConsentRequired(CLOUD_CONSENT_REQUIRED_DETAIL),
+      0,
+      requestedMode,
+    );
+  }
   const started = performance.now();
   const capture = validateWorkerCapture(input);
   if (!capture.ok) {

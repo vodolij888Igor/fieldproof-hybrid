@@ -3,8 +3,9 @@
  *
  * Production = real fieldproof-hybrid project, visitor-scoped paths only,
  * no emulators, no demo- backend, no E2E test proposal, no App Check debug.
- * GATE 5.5E-A: production visitor reads/writes are authorized by deployed
- * Security Rules (deny-all until a founder-authorized rules gate).
+ * GATE 5.5E-A / 6.2: production visitor reads/writes are authorized by the
+ * deployed visitor-scoped Security Rules (firestore.rules / storage.rules),
+ * proven by isolated emulator rules tests. Nothing here contacts Firebase.
  */
 
 export const PRODUCTION_PROJECT_ID = "fieldproof-hybrid";
@@ -108,6 +109,12 @@ export function validateProductionBuildEnv(env: EnvMap): ProductionConfigValidat
     );
   }
 
+  if (read(env, "VITE_APPCHECK_DEBUG_TOKEN") || read(env, "FIREBASE_APPCHECK_DEBUG_TOKEN")) {
+    errors.push(
+      "App Check debug tokens must not be set for production builds (debug bypass forbidden).",
+    );
+  }
+
   if (read(env, "VITE_E2E_TEST_PROPOSAL") === "true") {
     errors.push(
       "VITE_E2E_TEST_PROPOSAL must not be true for production builds (test proposal injection forbidden).",
@@ -203,10 +210,16 @@ export function evaluateReleaseBundleSignals(bundleText: string): {
     );
   }
 
-  if (/FIREBASE_APPCHECK_DEBUG_TOKEN\s*=\s*true/.test(text)) {
+  // Any assignment (true / !0 / literal token) is a debug bypass; SDK reads are fine.
+  if (
+    /FIREBASE_APPCHECK_DEBUG_TOKEN\s*=(?!=)\s*(?:true|!0|["'][^"']+["'])/.test(text)
+  ) {
     errors.push(
-      "Release bundle enables FIREBASE_APPCHECK_DEBUG_TOKEN=true (forbidden in production).",
+      "Release bundle assigns FIREBASE_APPCHECK_DEBUG_TOKEN (App Check debug bypass forbidden in production).",
     );
+  }
+  if (/VITE_APPCHECK_DEBUG_TOKEN["']?\s*:\s*["'](?!["'])[^"']+["']/.test(text)) {
+    errors.push("Release bundle inlines a non-empty VITE_APPCHECK_DEBUG_TOKEN.");
   }
 
   if (
@@ -266,13 +279,13 @@ export function validateFirebaseJsonForHosting(raw: unknown): {
   const firestore = config.firestore as Record<string, unknown> | undefined;
   if (!firestore || firestore.rules !== "firestore.rules") {
     errors.push(
-      'firebase.json firestore.rules must remain "firestore.rules" (deny-all). Do not deploy judge/emulator rules from this file.',
+      'firebase.json firestore.rules must be "firestore.rules" (verified visitor-scoped rules). Do not deploy judge/emulator rules files.',
     );
   }
   const storage = config.storage as Record<string, unknown> | undefined;
   if (!storage || storage.rules !== "storage.rules") {
     errors.push(
-      'firebase.json storage.rules must remain "storage.rules" (deny-all). Do not deploy storage.judge.rules from this file.',
+      'firebase.json storage.rules must be "storage.rules" (verified visitor-scoped rules). Do not deploy judge/emulator rules files.',
     );
   }
   const hosting = config.hosting as Record<string, unknown> | undefined;

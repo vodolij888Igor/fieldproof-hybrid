@@ -21,6 +21,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
+import { analyzeRules } from "./release-policy.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".qa-screenshots", "gate55b");
@@ -480,15 +481,13 @@ async function runSdkProof() {
     ? "PASS"
     : "PARTIAL";
 
-  evidence.checks.production_storage_deny_all =
-    /allow read, write:\s*if false/.test(
-      (await import("node:fs")).readFileSync(
-        resolve(ROOT, "storage.rules"),
-        "utf8",
-      ),
-    )
-      ? "PASS"
-      : "FAIL";
+  // GATE 6.2: deployable storage.rules must be the verified visitor-scoped rules.
+  evidence.checks.production_storage_rules_safe = analyzeRules(
+    (await import("node:fs")).readFileSync(resolve(ROOT, "storage.rules"), "utf8"),
+    "storage",
+  ).ok
+    ? "PASS"
+    : "FAIL";
 
   await deleteApp(a.app);
   await deleteApp(b.app);
@@ -811,7 +810,7 @@ function finalize() {
     "reload_home_image",
     "roundtrip_home_board_detail",
     "ui_no_demo_substitution",
-    "production_storage_deny_all",
+    "production_storage_rules_safe",
   ];
   const failed = required.filter((k) => evidence.checks[k] !== "PASS");
   evidence.failedChecks = failed;

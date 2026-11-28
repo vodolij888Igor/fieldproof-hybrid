@@ -5,6 +5,10 @@ import {
   type AnalyzeModeChoice,
 } from "./gate41-analyze";
 import type { AnalyzeErrorClassification } from "./domain/analyze-error";
+import {
+  HYBRID_ANALYZE_DECLINED_MESSAGE,
+  ensureHybridCloudConsent,
+} from "./domain/cloud-consent";
 import { getFixturePreviewDataUrl } from "./fixtures";
 import {
   buildConfirmedOpenIssue,
@@ -741,6 +745,7 @@ function onDemoBrowseChange(): void {
 
 async function onAnalyze(
   mode: AnalyzeModeChoice = "prefer_on_device",
+  options: { cloudConsentConfirmedForRequest?: boolean } = {},
 ): Promise<void> {
   if (!els || busy) {
     // Busy guard: ignore double-clicks / concurrent Analyze.
@@ -752,6 +757,19 @@ async function onAnalyze(
       "Select a JPEG/PNG field image or explicitly load a demo example before Analyze.",
       "error",
     );
+    hideRecoveryUi();
+    return;
+  }
+
+  // GATE 6.2: PREFER_ON_DEVICE may fall back to cloud automatically, so disclose
+  // and require explicit consent before the first Analyze of this session.
+  // ONLY_IN_CLOUD keeps its own per-request confirmation (onTryCloudAnalyze).
+  const cloudConsent =
+    mode === "only_in_cloud"
+      ? options.cloudConsentConfirmedForRequest === true
+      : ensureHybridCloudConsent((message) => window.confirm(message));
+  if (!cloudConsent) {
+    setStatus(HYBRID_ANALYZE_DECLINED_MESSAGE, "info");
     hideRecoveryUi();
     return;
   }
@@ -778,7 +796,7 @@ async function onAnalyze(
       activeImage.kind === "user_upload"
         ? { userImageBytes: activeImage.image.bytes }
         : {},
-      { mode },
+      { mode, cloudConsent },
     );
     if (!result.ok) {
       // Photo / note / location intentionally untouched.
@@ -825,7 +843,7 @@ function onTryCloudAnalyze(): void {
     return;
   }
   // Explicit user consent required — never automatic after kErrorUnknown.
-  void onAnalyze("only_in_cloud");
+  void onAnalyze("only_in_cloud", { cloudConsentConfirmedForRequest: true });
 }
 
 async function onConfirm(): Promise<void> {

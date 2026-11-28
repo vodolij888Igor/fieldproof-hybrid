@@ -27,8 +27,8 @@ Hosting deployment and **not** the future KOSYLORD SYSTEMS commercial product.
 | --- | --- |
 | Local Chrome + Firebase emulators (Confirm/Save, lifecycle, visitor photos) | Functional (founder-accepted) |
 | Unit tests + production build verify | Functional |
-| Deployable `firestore.rules` / `storage.rules` | **Deny-all** |
-| Client production Firestore / Storage path | **Implemented, code only** (GATE 5.5E-A): visitor-scoped `visitors/{uid}/…` after real Anonymous Auth; no emulator, no legacy flat paths. **Not verified live.** Every request is currently rejected server-side by the deny-all rules |
+| Deployable `firestore.rules` / `storage.rules` | **Visitor-scoped production rules** (GATE 6.2): Anonymous Auth required, `request.auth.uid` must match the path UID, append-only audit, no deletes, everything else denied. Verified by isolated emulator rules tests only — **not deployed yet** |
+| Client production Firestore / Storage path | **Implemented, code only** (GATE 5.5E-A): visitor-scoped `visitors/{uid}/…` after real Anonymous Auth; no emulator, no legacy flat paths. **Not verified live** (rules not yet deployed; App Check, Auth, AI Logic and Hosting unverified in production) |
 | Firebase Hosting / public judge URL | **Not verified** — do not claim production Hosting |
 | Devpost submission package | Separate founder gate |
 
@@ -57,9 +57,10 @@ Official Hybrid docs:
 
 - Package: `firebase` ^12.5+ (`firebase/app`, `firebase/app-check`, `firebase/ai`, `firebase/firestore`, `firebase/auth`, `firebase/storage` as used).
 - Init: `getAI` + `GoogleAIBackend` + `getGenerativeModel` with hybrid `InferenceMode`.
-- Product Analyze requests **`PREFER_ON_DEVICE`**. Controlled recovery may request **`ONLY_IN_CLOUD`** only after **explicit human consent** in the UI (no automatic cloud fallback policy).
+- Product Analyze requests **`PREFER_ON_DEVICE`**. Per the SDK, this mode **automatically uses the cloud model when no on-device model is available**. GATE 6.2: before the first Analyze of a session the user sees a disclosure that the selected photo, note and location may be processed by Google's cloud AI and must accept it; declining sends nothing. `analyzeIssueWithHybridAi` refuses cloud-capable modes without that consent. The SDK-reported `inferenceSource` is shown on every proposal.
+- Controlled recovery may request **`ONLY_IN_CLOUD`** only after a separate **explicit per-request confirmation** in the UI (never automatic after an on-device runtime error).
 - App Check: `initializeAppCheck` with **reCAPTCHA Enterprise** provider. Firebase AI Logic requires App Check.
-- Diagnostics A–K (lab panel) also call the real SDK when clicked — not mocked.
+- Diagnostics A–K (lab panel) also call the real SDK when clicked — not mocked. GATE 6.2: cloud-capable diagnostics (C, G, I, K, and D `PREFER_ON_DEVICE`) ask for an explicit cost confirmation on **every** click; on-device-only diagnostics do not.
 
 On-device inference requires **desktop Chrome ≥ 139** and the Prompt API multimodal flag (see below). Availability depends on the user’s machine and model download state.
 
@@ -69,7 +70,7 @@ On-device inference requires **desktop Chrome ≥ 139** and the Prompt API multi
 | --- | --- |
 | **Visitor** (Anonymous Auth + judge Auth/Firestore/Storage emulators) | **Persisted** in Storage; Firestore keeps references + `photoEvidenceStatus` (never raw base64 in Firestore) |
 | **Legacy** founder Firestore emulator (`:8080`, no Auth UID) | Photo Storage **not available** — status `legacy_unavailable` / honest “Photo not stored” |
-| **Production build** (current) | Real Storage path on the production app (never an emulator); uploads are **denied** by the deployed deny-all Storage rules and reported as `upload_failed` (no fake success) |
+| **Production build** (current) | Real Storage path on the production app (never an emulator), authorized by the visitor-scoped `storage.rules` once deployed; until then uploads fail and are reported as `upload_failed` (no fake success) |
 
 Synthetic fixture illustrations remain available via fixture ids and are labeled **Example** — they never substitute for a missing user upload.
 
@@ -79,7 +80,7 @@ Older docs that said “all worker photo bytes are session-only” are **outdate
 
 In visitor mode, issues and evidence live under `visitors/{uid}/…`.
 
-- Each anonymous Auth UID only sees **its own** visitor subtree (per `firestore.judge.rules` / `storage.judge.rules` in emulator tests).
+- Each anonymous Auth UID only sees **its own** visitor subtree (per the deployable `firestore.rules` / `storage.rules`, proven in isolated emulator tests).
 - Restoring emulator exports does **not** restore a browser’s anonymous session. A **new** anonymous UID must not be treated as the owner of another UID’s records.
 
 ## Requirements
@@ -151,7 +152,7 @@ npm run emulators:judge
 
 - Config: `firebase.emulator.judge-integration.json`
 - Project: `demo-fieldproof-judge-integration`
-- Auth `:9098`, Firestore `:8083` (`firestore.judge.rules`), Storage `:9199` (`storage.judge.rules`), hub `:4403`
+- Auth `:9098`, Firestore `:8083` (`firestore.rules`), Storage `:9199` (`storage.rules`), hub `:4403`
 
 Example `.env.local` visitor flags (do **not** point visitor mode at founder `:8080`):
 
@@ -167,7 +168,7 @@ VITE_STORAGE_EMULATOR_PORT=9199
 VITE_JUDGE_PROJECT_ID=demo-fieldproof-judge-integration
 ```
 
-Deployable production `firestore.rules` and `storage.rules` remain **deny-all**. Judge rules are **not** deployed by this README.
+Deployable `firestore.rules` and `storage.rules` are the visitor-scoped production rules; the emulator configs load these same files. `firestore.judge.rules` / `storage.judge.rules` are byte-identical mirrors (a unit test fails on drift). Nothing in this README deploys rules.
 
 ## App Check (localhost)
 
@@ -212,7 +213,9 @@ npm run test:photo-evidence       # visitor photo SDK proof (scripted)
 
 ## Controlled cloud fallback
 
-If on-device inference is unavailable, the Capture UI may offer cloud recovery. The user must **confirm** before `ONLY_IN_CLOUD` runs. Automatic silent cloud fallback after on-device failure is disabled in product policy.
+`PREFER_ON_DEVICE` itself uses the cloud model automatically when the browser has no on-device model; that is why the first Analyze of a session requires the cloud-processing disclosure to be accepted.
+
+If on-device inference fails at runtime, the Capture UI may offer cloud recovery. The user must **confirm** before `ONLY_IN_CLOUD` runs. Automatic cloud retry after an on-device runtime failure is disabled in product policy.
 
 Cloud calls still require a valid App Check token and may incur quota/billing on a real Firebase project. This repo does not authorize billing changes.
 

@@ -11,6 +11,7 @@ export type AnalyzeErrorKind =
   | "quota"
   | "network"
   | "invalid_proposal"
+  | "cloud_consent_required"
   | "other";
 
 export interface AnalyzeErrorClassification {
@@ -161,6 +162,18 @@ export function classifyAnalyzeError(err: unknown): AnalyzeErrorClassification {
     detail: detail || "Unknown Analyze error",
     userMessage:
       "Analyze could not complete. Your photo and description are still available. You can retry when ready.",
+    offerRetry: true,
+    offerCloudRecovery: false,
+  };
+}
+
+/** GATE 6.2 — cloud-capable Analyze attempted without explicit consent. Nothing was sent. */
+export function classifyCloudConsentRequired(detail: string): AnalyzeErrorClassification {
+  return {
+    kind: "cloud_consent_required",
+    detail: redactSensitive(detail).slice(0, 400),
+    userMessage:
+      "Analyze cancelled. Nothing was sent to AI. Your photo and description are still available.",
     offerRetry: true,
     offerCloudRecovery: false,
   };

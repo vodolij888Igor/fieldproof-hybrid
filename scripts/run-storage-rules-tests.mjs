@@ -1,8 +1,11 @@
 /**
- * GATE 5.4C — start Storage emulator with storage.judge.rules, run rules tests, stop.
+ * GATE 5.4C / 6.2 — start an isolated Storage emulator (demo- project, :9199),
+ * run the Storage rules tests against the DEPLOYABLE storage.rules, stop.
+ * On PASS, writes .rules-attestation/storage.rules.json for verify:production-build.
  */
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
+import { writeRulesAttestation } from "./release-policy.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CONFIG = "firebase.emulator.judge-integration.json";
@@ -44,6 +47,8 @@ const child = spawn(
     env: { ...process.env, FIREBASE_CLI_DISABLE_UPDATE_CHECK: "1" },
     stdio: ["ignore", "pipe", "pipe"],
     shell: process.platform === "win32",
+    // POSIX: own process group so only THIS emulator tree is stopped later.
+    detached: process.platform !== "win32",
   },
 );
 child.stdout.on("data", (b) => process.stdout.write(b));
@@ -76,7 +81,11 @@ try {
       stdio: "ignore",
     });
   } else {
-    child.kill("SIGINT");
+    try {
+      process.kill(-child.pid, "SIGINT");
+    } catch {
+      child.kill("SIGINT");
+    }
   }
 }
 
@@ -84,4 +93,7 @@ if (testCode !== 0) {
   log("FAIL");
   process.exit(testCode);
 }
+const record = writeRulesAttestation(ROOT, "storage.rules", "src/rules/storage.judge.rules.test.ts");
+log(`Attested storage.rules sha256=${record.sha256.slice(0, 16)}…`);
 log("PASS");
+process.exit(0);

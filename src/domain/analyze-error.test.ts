@@ -213,7 +213,7 @@ describe("GATE 5.4B-R3 analyzeIssueWithHybridAi cloud mode policy (mocked SDK)",
     const hybrid = await analyzeIssueWithHybridAi(
       input,
       { userImageBytes: bytes },
-      { mode: "prefer_on_device" },
+      { mode: "prefer_on_device", cloudConsent: true },
     );
     expect(hybrid.ok).toBe(false);
     if (hybrid.ok) return;
@@ -226,7 +226,7 @@ describe("GATE 5.4B-R3 analyzeIssueWithHybridAi cloud mode policy (mocked SDK)",
     const cloud = await analyzeIssueWithHybridAi(
       input,
       { userImageBytes: bytes },
-      { mode: "only_in_cloud" },
+      { mode: "only_in_cloud", cloudConsent: true },
     );
     expect(cloud.ok).toBe(false);
     expect(createModel).toHaveBeenCalledTimes(1);

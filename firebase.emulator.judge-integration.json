@@ -1,9 +1,9 @@
 {
   "firestore": {
-    "rules": "firestore.judge.rules"
+    "rules": "firestore.rules"
   },
   "storage": {
-    "rules": "storage.judge.rules"
+    "rules": "storage.rules"
   },
   "emulators": {
     "auth": {

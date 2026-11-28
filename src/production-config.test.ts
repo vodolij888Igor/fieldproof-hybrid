@@ -107,14 +107,16 @@ describe("GATE 5.1 production configuration", () => {
     expect(runtime.kind).toBe("visitor-emulator");
   });
 
-  it("firebase.json targets dist SPA rewrite and deny-all rules file", () => {
+  it("firebase.json targets dist SPA rewrite and the deployable rules files", () => {
     const raw = JSON.parse(
       readFileSync(resolve(process.cwd(), "firebase.json"), "utf8"),
     );
     const result = validateFirebaseJsonForHosting(raw);
     expect(result.ok).toBe(true);
     expect(raw.firestore.rules).toBe("firestore.rules");
+    expect(raw.storage.rules).toBe("storage.rules");
     expect(raw.hosting.public).toBe("dist");
+    expect(raw.emulators).toBeUndefined();
   });
 
   it('treats VITE_USE_FIRESTORE_EMULATOR="false" as disabled (not truthy)', () => {

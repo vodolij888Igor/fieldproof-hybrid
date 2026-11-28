@@ -1,11 +1,15 @@
 /**
- * GATE 4.8b — start isolated rules emulator on :8082, run rules tests, stop.
+ * GATE 4.8b / 6.2 — start isolated rules emulator on :8082, run the Firestore
+ * rules tests against the DEPLOYABLE firestore.rules, stop.
  * Never targets founder/dev emulator :8080.
+ * On PASS, writes .rules-attestation/firestore.rules.json (SHA-256 of the exact
+ * rules text tested) for verify:production-build.
  */
 
 import { spawn } from "node:child_process";
 import { readdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
+import { writeRulesAttestation } from "./release-policy.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CONFIG = "firebase.emulator.rules-test.json";
@@ -65,6 +69,8 @@ function startEmulator() {
     env: process.env,
     stdio: ["ignore", "pipe", "pipe"],
     shell: process.platform === "win32",
+    // POSIX: own process group so only THIS emulator tree is stopped later.
+    detached: process.platform !== "win32",
   });
   child.stdout.on("data", (buf) => process.stdout.write(buf));
   child.stderr.on("data", (buf) => process.stderr.write(buf));
@@ -85,7 +91,12 @@ async function stopEmulator(child) {
       stdio: "ignore",
     });
   } else {
-    child.kill("SIGINT");
+    try {
+      // Signal only the process group this script spawned (never other JVMs).
+      process.kill(-child.pid, "SIGINT");
+    } catch {
+      child.kill("SIGINT");
+    }
   }
   await new Promise((r) => setTimeout(r, 2000));
   for (const name of readdirSync(ROOT)) {
@@ -117,10 +128,14 @@ async function main() {
   } finally {
     await stopEmulator(emulator);
   }
-  log("GATE 4.8b rules tests PASS");
+  const record = writeRulesAttestation(ROOT, "firestore.rules", "src/rules/firestore.judge.rules.test.ts");
+  log(`Attested firestore.rules sha256=${record.sha256.slice(0, 16)}…`);
+  log("GATE 4.8b / 6.2 deployable Firestore rules tests PASS");
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });

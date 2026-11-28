@@ -10,6 +10,7 @@ import {
   existsSync,
 } from "node:fs";
 import { resolve } from "node:path";
+import { analyzeRules } from "./release-policy.mjs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -331,10 +332,10 @@ async function runProof() {
     )
       ? "PASS"
       : "FAIL";
-  evidence.tests.L_production_storage_deny_all =
-    /allow read, write:\s*if false/.test(
-      readFileSync(resolve(ROOT, "storage.rules"), "utf8"),
-    ) &&
+  // GATE 6.2: deployable storage.rules are the verified visitor-scoped rules
+  // (structural policy); behavior is proven by npm run test:storage-rules.
+  evidence.tests.L_production_storage_rules_safe =
+    analyzeRules(readFileSync(resolve(ROOT, "storage.rules"), "utf8"), "storage").ok &&
     readFileSync(resolve(ROOT, "firebase.json"), "utf8").includes(
       '"rules": "storage.rules"',
     )
@@ -357,7 +358,7 @@ async function runProof() {
     "H_png_upload",
     "D_firestore_reference",
     "I_legacy_metadata_only",
-    "L_production_storage_deny_all",
+    "L_production_storage_rules_safe",
     "non_ai_marker_honest",
   ];
   evidence.overall = required.every((k) => evidence.tests[k] === "PASS")

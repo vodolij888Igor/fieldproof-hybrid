@@ -546,6 +546,9 @@
                     <p class="section-note capture-analyze-hint">
                       AI gives a draft only. Nothing is saved until you confirm.
                     </p>
+                    <p class="section-note capture-analyze-hint" id="gate41-cloud-disclosure">
+                      If this browser has no on-device AI, your photo and note are sent to Google’s cloud AI. You will be asked before the first Analyze.
+                    </p>
                     <div id="gate41-recovery" class="capture-recovery" hidden>
                       <p id="gate41-recovery-detail" class="section-note capture-recovery-detail"></p>
                       <div class="button-row capture-recovery-actions">
@@ -565,8 +568,10 @@
                   <details class="tech-details hybrid-privacy-note" id="gate41-hybrid-privacy">
                     <summary>About photo privacy</summary>
                     <p class="section-note">
-                      AI may look at your photo on this device or in the cloud.
-                      Photos used for analysis are not kept as permanent site evidence in this app.
+                      Analyze runs on this device when the browser provides an on-device model; otherwise
+                      the photo, note and location are processed by Google’s cloud AI (Firebase AI Logic).
+                      The AI does not keep your photo. After you confirm an issue in visitor mode, the photo is
+                      stored as evidence for that issue in this app’s Firebase Storage, visible only to your visitor session.
                     </p>
                   </details>
                 </section>

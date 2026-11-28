@@ -1,9 +1,73 @@
 rules_version = '2';
-// GATE 5.4C — deployable / production Storage rules: deny all client access.
-// Visitor-scoped candidate rules live in storage.judge.rules (emulator/tests only).
-// Do not treat emulator PASS as production Storage readiness.
+// FieldProof Hybrid — production visitor-scoped Storage Security Rules.
+//
+// GATE 6.2: this is the deployable rules file targeted by firebase.json.
+// storage.judge.rules is a byte-identical mirror kept for historical emulator
+// configs; a unit test fails if the two ever drift. Isolated Storage rules tests
+// (src/rules/storage.judge.rules.test.ts) load THIS deployable file.
+//
+// Only path: visitors/{uid}/issues/{issueId}/evidence/original.jpg|png
+// - Anonymous Auth required; request.auth.uid must equal {uid}.
+// - JPEG/PNG only; MIME must match the file name; 1 byte .. 5 MiB.
+// - Optional custom metadata limited to the keys the client sends, and any
+//   issue id in it must equal the path {issueId}.
+// - Overwrite (same canonical object) is allowed by the owner only, so a failed
+//   upload / failed Firestore reference write can be retried. Once Firestore
+//   marks photo evidence 'ready', firestore.rules makes that reference immutable.
+// - No delete. No public access. Every other path is denied.
 service firebase.storage {
   match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isEvidenceFile(fileName) {
+      return fileName == 'original.jpg' || fileName == 'original.png';
+    }
+
+    function contentTypeOk() {
+      return request.resource.contentType == 'image/jpeg'
+        || request.resource.contentType == 'image/png';
+    }
+
+    function sizeOk() {
+      return request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function mimeMatchesName(fileName) {
+      return (fileName == 'original.jpg' && request.resource.contentType == 'image/jpeg')
+        || (fileName == 'original.png' && request.resource.contentType == 'image/png');
+    }
+
+    function customMetadataOk(issueId) {
+      return request.resource.metadata == null
+        || (
+          request.resource.metadata.keys().hasOnly(['issueId', 'boundIssueId', 'originalFileName'])
+          && request.resource.metadata.get('issueId', issueId) == issueId
+          && request.resource.metadata.get('boundIssueId', issueId) == issueId
+          && request.resource.metadata.get('originalFileName', '').size() <= 180
+        );
+    }
+
+    match /visitors/{uid}/issues/{issueId}/evidence/{fileName} {
+      allow read: if isOwner(uid) && isEvidenceFile(fileName);
+
+      // Create or overwrite (retry after failed upload). No public access.
+      allow create, update: if isOwner(uid)
+        && isEvidenceFile(fileName)
+        && contentTypeOk()
+        && sizeOk()
+        && mimeMatchesName(fileName)
+        && customMetadataOk(issueId);
+
+      allow delete: if false;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

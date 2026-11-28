@@ -1,13 +1,22 @@
 /**
- * GATE 5.1 — production build safety checks.
+ * GATE 5.1 / 6.2 — production build safety checks.
  * Does not deploy. Does not contact production Auth/Firestore/AI.
  * Does not print secret values (scans for forbidden patterns only).
  *
- * When FIELDPROOF_RELEASE_BUILD=1 (set by build:release), incorrect inlined
- * release env values are hard failures.
+ * When FIELDPROOF_RELEASE_BUILD=1 (set by build:release), the build is a
+ * functional judge release: incorrect inlined release env values, missing
+ * public Firebase config, deny-all rules, unsafe rules, and rules that have no
+ * passing isolated rules-test attestation are hard failures.
  */
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import {
+  evaluateBundlePublicConfig,
+  evaluateDeployableRules,
+  evaluateRulesAttestation,
+  findAppCheckDebugBypass,
+  readRulesAttestation,
+} from "./release-policy.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DIST = resolve(ROOT, "dist");
@@ -73,10 +82,8 @@ function evaluateReleaseBundleSignals(bundleText) {
       "Release bundle inlines VITE_E2E_TEST_PROPOSAL=true (forbidden in production).",
     );
   }
-  if (/FIREBASE_APPCHECK_DEBUG_TOKEN\s*=\s*true/.test(bundleText)) {
-    localErrors.push(
-      "Release bundle enables FIREBASE_APPCHECK_DEBUG_TOKEN=true (forbidden in production).",
-    );
+  for (const e of findAppCheckDebugBypass(bundleText)) {
+    localErrors.push(e);
   }
   if (
     /VITE_JUDGE_PROJECT_ID["']?\s*:\s*["']demo-[^"']+["']/.test(bundleText) ||
@@ -132,19 +139,19 @@ const firebaseJson = JSON.parse(
   readFileSync(resolve(ROOT, "firebase.json"), "utf8"),
 );
 if (firebaseJson?.firestore?.rules !== "firestore.rules") {
-  fail('firebase.json must keep firestore.rules = "firestore.rules" (deny-all).');
+  fail('firebase.json must deploy firestore.rules (the verified visitor-scoped rules).');
 }
 if (firebaseJson?.storage?.rules !== "storage.rules") {
-  fail('firebase.json must keep storage.rules = "storage.rules" (deny-all).');
+  fail('firebase.json must deploy storage.rules (the verified visitor-scoped rules).');
 }
-if (String(firebaseJson?.storage?.rules || "").includes("judge")) {
-  fail("firebase.json must not deploy storage.judge.rules in GATE 5.4C.");
+if (/judge|emulator/.test(String(firebaseJson?.firestore?.rules || ""))) {
+  fail("firebase.json must not deploy judge/emulator Firestore rules files.");
 }
-if (String(firebaseJson?.firestore?.rules || "").includes("emulator")) {
-  fail("firebase.json must not deploy firestore.emulator.rules.");
+if (/judge|emulator/.test(String(firebaseJson?.storage?.rules || ""))) {
+  fail("firebase.json must not deploy judge/emulator Storage rules files.");
 }
-if (String(firebaseJson?.firestore?.rules || "").includes("judge")) {
-  fail("firebase.json must not deploy firestore.judge.rules in GATE 5.1.");
+if (firebaseJson?.emulators) {
+  fail("firebase.json (deploy config) must not define emulators; use firebase.emulator.*.json.");
 }
 if (firebaseJson?.hosting?.public !== "dist") {
   fail('firebase.json hosting.public must be "dist".');
@@ -156,6 +163,9 @@ const spa = rewrites.some(
 if (!spa) {
   fail("firebase.json hosting must include SPA rewrite to /index.html.");
 }
+if (rewrites.some((r) => r && (r.function || r.run))) {
+  fail("firebase.json hosting must not rewrite to Functions/Cloud Run in this release.");
+}
 
 const firebaserc = JSON.parse(
   readFileSync(resolve(ROOT, ".firebaserc"), "utf8"),
@@ -164,23 +174,33 @@ if (firebaserc?.projects?.default !== "fieldproof-hybrid") {
   fail('.firebaserc default project must be "fieldproof-hybrid".');
 }
 
-const denyAll = readFileSync(resolve(ROOT, "firestore.rules"), "utf8");
-if (!/allow read, write:\s*if false/.test(denyAll)) {
-  fail("firestore.rules must remain deny-all for GATE 5.1.");
+// GATE 6.2 — deployable rules: structural safety + isolated-test attestation.
+function readOptional(name) {
+  const path = resolve(ROOT, name);
+  return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
-const storageDenyAll = readFileSync(resolve(ROOT, "storage.rules"), "utf8");
-if (!/allow read, write:\s*if false/.test(storageDenyAll)) {
-  fail("storage.rules must remain deny-all for GATE 5.4C.");
-}
+const firestoreRulesText = readFileSync(resolve(ROOT, "firestore.rules"), "utf8");
+const storageRulesText = readFileSync(resolve(ROOT, "storage.rules"), "utf8");
+const rulesEval = evaluateDeployableRules({
+  firestoreRules: firestoreRulesText,
+  storageRules: storageRulesText,
+  firestoreMirror: readOptional("firestore.judge.rules"),
+  storageMirror: readOptional("storage.judge.rules"),
+  functionalRelease: releaseBuild,
+});
+for (const e of rulesEval.errors) fail(e);
+for (const w of rulesEval.warnings) warn(w);
 
-if (!existsSync(resolve(ROOT, "firestore.judge.rules"))) {
-  warn(
-    "firestore.judge.rules candidate file is missing (expected as non-deployed candidate).",
-  );
-} else if (firebaseJson?.firestore?.rules === "firestore.judge.rules") {
-  fail(
-    "firestore.judge.rules must remain a candidate only (not firebase.json rules target).",
-  );
+for (const [file, text, command] of [
+  ["firestore.rules", firestoreRulesText, "npm run test:rules"],
+  ["storage.rules", storageRulesText, "npm run test:storage-rules"],
+]) {
+  const att = evaluateRulesAttestation(readRulesAttestation(ROOT, file), file, text);
+  if (!att.ok) {
+    const message = `${att.error} (${command})`;
+    if (releaseBuild) fail(message);
+    else warn(message);
+  }
 }
 
 if (!existsSync(DIST) || !existsSync(join(DIST, "index.html"))) {
@@ -212,6 +232,7 @@ if (!existsSync(DIST) || !existsSync(join(DIST, "index.html"))) {
   for (const w of signals.warnings) warn(w);
 
   if (releaseBuild) {
+    for (const e of evaluateBundlePublicConfig(blob).errors) fail(e);
     if (/VITE_USE_FIRESTORE_EMULATOR["']?\s*:\s*["']true["']/.test(blob)) {
       fail("Release build still inlines emulator enabled=true.");
     }
@@ -239,8 +260,8 @@ if (!existsSync(DIST) || !existsSync(join(DIST, "index.html"))) {
 
 console.log(
   releaseBuild
-    ? "GATE 5.1 production build verification (release mode)"
-    : "GATE 5.1 production build verification",
+    ? "GATE 6.2 production build verification (functional release mode)"
+    : "GATE 6.2 production build verification",
 );
 for (const w of warnings) console.log(`WARN  ${w}`);
 for (const e of errors) console.log(`FAIL  ${e}`);

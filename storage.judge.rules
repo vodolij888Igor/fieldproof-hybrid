@@ -1,7 +1,20 @@
 rules_version = '2';
-// GATE 5.4C — candidate visitor-scoped Storage rules (emulator / isolated tests).
-// Production deployable rules remain storage.rules (deny-all) until a founder security gate.
-// Max object size: 5 MiB. Paths: visitors/{uid}/issues/{issueId}/evidence/original.jpg|png
+// FieldProof Hybrid — production visitor-scoped Storage Security Rules.
+//
+// GATE 6.2: this is the deployable rules file targeted by firebase.json.
+// storage.judge.rules is a byte-identical mirror kept for historical emulator
+// configs; a unit test fails if the two ever drift. Isolated Storage rules tests
+// (src/rules/storage.judge.rules.test.ts) load THIS deployable file.
+//
+// Only path: visitors/{uid}/issues/{issueId}/evidence/original.jpg|png
+// - Anonymous Auth required; request.auth.uid must equal {uid}.
+// - JPEG/PNG only; MIME must match the file name; 1 byte .. 5 MiB.
+// - Optional custom metadata limited to the keys the client sends, and any
+//   issue id in it must equal the path {issueId}.
+// - Overwrite (same canonical object) is allowed by the owner only, so a failed
+//   upload / failed Firestore reference write can be retried. Once Firestore
+//   marks photo evidence 'ready', firestore.rules makes that reference immutable.
+// - No delete. No public access. Every other path is denied.
 service firebase.storage {
   match /b/{bucket}/o {
     function isSignedIn() {
@@ -31,15 +44,26 @@ service firebase.storage {
         || (fileName == 'original.png' && request.resource.contentType == 'image/png');
     }
 
+    function customMetadataOk(issueId) {
+      return request.resource.metadata == null
+        || (
+          request.resource.metadata.keys().hasOnly(['issueId', 'boundIssueId', 'originalFileName'])
+          && request.resource.metadata.get('issueId', issueId) == issueId
+          && request.resource.metadata.get('boundIssueId', issueId) == issueId
+          && request.resource.metadata.get('originalFileName', '').size() <= 180
+        );
+    }
+
     match /visitors/{uid}/issues/{issueId}/evidence/{fileName} {
       allow read: if isOwner(uid) && isEvidenceFile(fileName);
 
       // Create or overwrite (retry after failed upload). No public access.
-      allow write: if isOwner(uid)
+      allow create, update: if isOwner(uid)
         && isEvidenceFile(fileName)
         && contentTypeOk()
         && sizeOk()
-        && mimeMatchesName(fileName);
+        && mimeMatchesName(fileName)
+        && customMetadataOk(issueId);
 
       allow delete: if false;
     }

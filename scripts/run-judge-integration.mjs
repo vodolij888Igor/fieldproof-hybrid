@@ -73,6 +73,8 @@ function startEmulator() {
     env: process.env,
     stdio: ["ignore", "pipe", "pipe"],
     shell: process.platform === "win32",
+    // POSIX: own process group so only THIS emulator tree is stopped later.
+    detached: process.platform !== "win32",
   });
   child.stdout.on("data", (buf) => process.stdout.write(buf));
   child.stderr.on("data", (buf) => process.stderr.write(buf));
@@ -95,7 +97,11 @@ async function stopEmulator(child) {
       stdio: "ignore",
     });
   } else {
-    child.kill("SIGINT");
+    try {
+      process.kill(-child.pid, "SIGINT");
+    } catch {
+      child.kill("SIGINT");
+    }
   }
   await new Promise((r) => setTimeout(r, 2000));
   for (const name of readdirSync(ROOT)) {
@@ -145,7 +151,9 @@ async function main() {
   log("GATE 4.8c judge Client SDK integration tests PASS");
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
