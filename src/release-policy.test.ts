@@ -178,8 +178,8 @@ describe("GATE 6.2 verifier rejects unsafe rules", () => {
       [
         "bucket-wide signed-in",
         storageRules.replace(
-          "match /{allPaths=**} {\n      allow read, write: if false;",
-          "match /{allPaths=**} {\n      allow read, write: if request.auth != null;",
+          /(match \/\{allPaths=\*\*\} \{\s*allow read, write: if )false;/,
+          "$1request.auth != null;",
         ),
       ],
       ["no size limit", storageRules.replace("request.resource.size <= 5 * 1024 * 1024", "true")],
