@@ -3103,3 +3103,94 @@ dl#diagnostics {
   .home-how { padding: 1rem 1.15rem 1.1rem; }
   .home-how-step { min-height: 4.6rem; padding: 0.9rem 0.95rem 0.9rem 2.5rem; }
 }
+
+/*
+ * GATE 6.3T-R2 — match founder-approved Chrome 80% appearance at 100%.
+ *
+ * Founder laptop: CSS 1440×900, DPR 2. At Chrome 80% the layout viewport expands
+ * to ~1800×1125 (spacious baseline rules) and paints at ~0.8 visual scale. At 100%
+ * the true CSS size is 1440×900. Approximate that density with scoped root
+ * font-size ~82% of baseline (17px → 14px) so rem type/spacing shrink coherently,
+ * plus px-fixed chrome at ~×0.8. No zoom/transform.
+ * Band 1101–1600 CSS px keeps true 1920×1080 on the spacious baseline.
+ *
+ * Measured (layout 1800×1125 ×0.8 visual vs densified 1440×900):
+ *   sidebar ~269 vs target; brand 42; root ~13.6px visual.
+ * Avoid max-height clamps that over-compress hero/capture relative to 80% ref.
+ */
+@media (max-width: 1600px) and (min-width: 1101px) {
+  :root {
+    font-size: 14px;
+    /* 19.2rem × 14px ≈ 269px — matches 336×0.8 from spacious sidebar */
+    --sidebar-width: clamp(17.75rem, 19.5vw, 19.2rem);
+    --control-h: 44px;
+    --btn-h: 44px;
+  }
+
+  /* px-fixed chrome → ~80% of baseline absolute sizes */
+  .brand-mark {
+    width: 42px;
+    height: 42px;
+  }
+
+  .nav-tab {
+    min-height: 44px;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .board-view-btn {
+    width: 34px;
+    min-height: 34px;
+  }
+
+  .issue-card {
+    grid-template-columns: 134px minmax(0, 1fr);
+    gap: 0.85rem;
+  }
+
+  .issue-card-thumb {
+    width: 134px;
+    height: 134px;
+  }
+
+  .issue-meta-row,
+  .issue-card-meta,
+  .issue-card-title {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  body[data-workspace="home"] .workspace-topbar {
+    padding-top: 0.35rem;
+    padding-bottom: 0.3rem;
+  }
+}
+
+/*
+ * Short laptop height (e.g. 1440×900): mild fold tuning only.
+ * Rem root already densifies; do NOT max-height-crush hero/capture below 80% visual.
+ * Target hero visual ~295px → ~21rem at 14px; capture panel visual ~205px → ~14.5rem.
+ */
+@media (max-width: 1600px) and (min-width: 1101px) and (max-height: 950px) {
+  .home-shell {
+    gap: 0.95rem;
+  }
+
+  .home-hero {
+    min-height: 16.75rem;
+  }
+
+  .home-hero-visual,
+  .home-hero-photo {
+    min-height: 16.75rem;
+  }
+
+  .home-feature-card {
+    min-height: 12.5rem;
+  }
+
+  .upload-dropzone,
+  .capture-photo-panel {
+    min-height: 14.5rem;
+  }
+}

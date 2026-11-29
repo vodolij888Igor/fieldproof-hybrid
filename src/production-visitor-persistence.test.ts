@@ -417,6 +417,115 @@ describe("GATE 5.5E-A production visitor Firestore", () => {
     expect(stale.ok).toBe(false);
   });
 
+  it("GATE 6.3S: board write gate allows ready production visitor to reach lifecycle transactions", async () => {
+    stubProductionEnv();
+    const { persistence } = await loadModules();
+    const { evaluateBoardWriteGate } = await import("./board-write-gate");
+    persistence.initializeIssuePersistence(fakeApp());
+
+    const beforeAuth = evaluateBoardWriteGate(persistence.getPersistenceStatus(), {
+      isProductionVisitor: persistence.isProductionVisitorPersistence(),
+    });
+    expect(beforeAuth.allowed).toBe(false);
+
+    await persistence.ensurePersistenceReady();
+    const afterAuth = evaluateBoardWriteGate(persistence.getPersistenceStatus(), {
+      isProductionVisitor: persistence.isProductionVisitorPersistence(),
+    });
+    expect(afterAuth).toEqual({ allowed: true, surface: "production-visitor" });
+
+    const issueId = "issue-prod-gate-63s";
+    await persistence.saveConfirmedOpenIssue(baseIssue(issueId), createdAudit(issueId));
+    const blocked = await persistence.persistLifecycleTransition({
+      issueId,
+      expectedStatus: "OPEN",
+      toStatus: "BLOCKED",
+      actor: { label: "Demo Worker", role: "Worker" },
+      reason: "Part missing",
+      nowIso: "2026-11-28T20:00:00.000Z",
+      clientRequestId: "req-63s-block",
+    });
+    expect(blocked.ok).toBe(true);
+    expect(h.store.get(`visitors/prod-visitor-A/issues/${issueId}`)?.status).toBe("BLOCKED");
+    expect(
+      h.store.get(`visitors/prod-visitor-A/issues/${issueId}/audit/req-63s-block`)?.nextStatus,
+    ).toBe("BLOCKED");
+    expect(h.calls.connectFirestoreEmulator).toBe(0);
+  });
+
+  it("GATE 6.3S: metadata updates use the same production visitor access restrictions", async () => {
+    stubProductionEnv();
+    const { persistence } = await loadModules();
+    persistence.initializeIssuePersistence(fakeApp());
+    const issueId = "issue-prod-meta-1";
+    await persistence.saveConfirmedOpenIssue(baseIssue(issueId), createdAudit(issueId));
+
+    const metaRequest = {
+      issueId,
+      expectedResponsiblePerson: null as string | null,
+      expectedReadinessCondition: null as string | null,
+      responsiblePersonInput: "Alex Rivera",
+      readinessConditionInput: "Coupling delivered",
+      actor: { label: "Demo Foreman", role: "Foreman" as const },
+      nowIso: "2026-11-28T20:10:00.000Z",
+      clientRequestId: "meta-63s-1",
+    };
+    const saved = await persistence.persistIssueMetadataUpdate(metaRequest);
+    expect(saved.ok).toBe(true);
+    const issueDoc = h.store.get(`visitors/prod-visitor-A/issues/${issueId}`);
+    expect(issueDoc?.responsiblePerson).toBe("Alex Rivera");
+    expect(issueDoc?.readinessCondition).toBe("Coupling delivered");
+    expect(issueDoc?.status).toBe("OPEN");
+    expect(issueDoc?.lastAuditEventId).toBe("meta-63s-1");
+    const auditDoc = h.store.get(
+      `visitors/prod-visitor-A/issues/${issueId}/audit/meta-63s-1`,
+    );
+    expect(auditDoc?.type).toBe("issue_metadata_updated");
+    expect(auditDoc?.initiation).toBe("human");
+
+    const replay = await persistence.persistIssueMetadataUpdate(metaRequest);
+    expect(replay.ok).toBe(true);
+    if (replay.ok) expect(replay.alreadyApplied).toBe(true);
+    expect(h.calls.connectFirestoreEmulator).toBe(0);
+  });
+
+  it("GATE 6.3S: missing Anonymous Auth fails closed for metadata and lifecycle writes", async () => {
+    stubProductionEnv();
+    h.ctl.signInError = new Error("Anonymous Auth unavailable");
+    const { persistence } = await loadModules();
+    const { evaluateBoardWriteGate } = await import("./board-write-gate");
+    persistence.initializeIssuePersistence(fakeApp());
+
+    await expect(persistence.ensurePersistenceReady()).rejects.toThrow(/Anonymous Auth failed/);
+    const gate = evaluateBoardWriteGate(persistence.getPersistenceStatus(), {
+      isProductionVisitor: persistence.isProductionVisitorPersistence(),
+    });
+    expect(gate.allowed).toBe(false);
+
+    const lifecycle = await persistence.persistLifecycleTransition({
+      issueId: "never-written",
+      expectedStatus: "OPEN",
+      toStatus: "BLOCKED",
+      actor: { label: "Demo Worker", role: "Worker" },
+      nowIso: "2026-11-28T20:20:00.000Z",
+      clientRequestId: "req-noauth",
+    });
+    expect(lifecycle.ok).toBe(false);
+    const metadata = await persistence.persistIssueMetadataUpdate({
+      issueId: "never-written",
+      expectedResponsiblePerson: null,
+      expectedReadinessCondition: null,
+      responsiblePersonInput: "Sam",
+      readinessConditionInput: "",
+      actor: { label: "Demo Foreman", role: "Foreman" },
+      nowIso: "2026-11-28T20:20:00.000Z",
+      clientRequestId: "meta-noauth",
+    });
+    expect(metadata.ok).toBe(false);
+    expect(h.calls.writes).toEqual([]);
+    expect(h.store.size).toBe(0);
+  });
+
   it("surfaces Security Rules denials honestly (deny-all deployment)", async () => {
     stubProductionEnv();
     const { persistence } = await loadModules();

@@ -33,8 +33,14 @@ const APPROVED_BOARD_THUMBS: Record<string, string> = {
   "missing-pipe-coupling": "/approved-home/recent-pipe-photo.png",
 };
 import {
+  boardWriteBusyMessage,
+  boardWriteSuccessDetailMessage,
+  evaluateBoardWriteGate,
+} from "./board-write-gate";
+import {
   formatPersistenceError,
   getPersistenceStatus,
+  isProductionVisitorPersistence,
   listIssueAuditEvents,
   listStoredIssues,
   loadStoredIssueById,
@@ -1096,12 +1102,11 @@ async function saveHumanMetadata(): Promise<void> {
 
   const issueSnapshot = selectedIssue;
   const persistence = getPersistenceStatus();
-  if (!persistence.ready || !persistence.usingEmulator) {
-    setMetadataStatus(
-      persistence.message ||
-        "Write refused: Firestore emulator is required for ownership updates.",
-      "error",
-    );
+  const gate = evaluateBoardWriteGate(persistence, {
+    isProductionVisitor: isProductionVisitorPersistence(),
+  });
+  if (!gate.allowed) {
+    setMetadataStatus(gate.error, "error");
     return;
   }
 
@@ -1111,10 +1116,7 @@ async function saveHumanMetadata(): Promise<void> {
   els.metadataReadinessInput.disabled = true;
   els.metadataActorLabelInput.disabled = true;
   els.metadataActorRoleSelect.disabled = true;
-  setMetadataStatus(
-    "Saving ownership/readiness (emulator transaction)…",
-    "info",
-  );
+  setMetadataStatus(boardWriteBusyMessage("metadata", gate.surface), "info");
 
   const clientRequestId = newClientRequestId("meta");
   const result = await persistIssueMetadataUpdate({
@@ -1169,18 +1171,17 @@ async function applyHumanTransition(): Promise<void> {
   }
 
   const persistence = getPersistenceStatus();
-  if (!persistence.ready || !persistence.usingEmulator) {
-    setTransitionStatus(
-      persistence.message ||
-        "Write refused: Firestore emulator is required for lifecycle updates.",
-      "error",
-    );
+  const gate = evaluateBoardWriteGate(persistence, {
+    isProductionVisitor: isProductionVisitorPersistence(),
+  });
+  if (!gate.allowed) {
+    setTransitionStatus(gate.error, "error");
     return;
   }
 
   transitionBusy = true;
   els.applyBtn.disabled = true;
-  setTransitionStatus("Applying human transition (emulator transaction)…", "info");
+  setTransitionStatus(boardWriteBusyMessage("lifecycle", gate.surface), "info");
 
   const clientRequestId = newClientRequestId();
   const result = await persistLifecycleTransition({
@@ -1217,7 +1218,7 @@ async function applyHumanTransition(): Promise<void> {
     "ok",
   );
   setDetailStatus(
-    `Status now ${result.issue.status} (from emulator). Refreshing board + audit…`,
+    boardWriteSuccessDetailMessage(result.issue.status, gate.surface),
     "ok",
   );
 
