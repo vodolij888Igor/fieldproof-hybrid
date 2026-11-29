@@ -711,16 +711,29 @@ function renderBoardList(filtered: StoredIssue[]): void {
       selectedId != null
         ? (allIssues.find((issue) => issue.id === selectedId) ?? null)
         : null;
+    const copy = document.createElement("p");
+    copy.className = "empty-state-copy";
     if (hiddenSelected) {
-      els.emptyEl.textContent = formatIssueHiddenByFilterMessage(
+      copy.textContent = formatIssueHiddenByFilterMessage(
         hiddenSelected,
         filters,
       );
+      els.emptyEl.replaceChildren(copy);
+    } else if (allIssues.length === 0) {
+      copy.textContent =
+        "No open issues yet. Capture a problem with a photo to get started.";
+      const cta = document.createElement("button");
+      cta.type = "button";
+      cta.className = "secondary";
+      cta.textContent = "Capture an issue";
+      cta.addEventListener("click", () => {
+        showWorkspace("capture");
+      });
+      els.emptyEl.replaceChildren(copy, cta);
     } else {
-      els.emptyEl.textContent =
-        allIssues.length === 0
-          ? "No open issues yet. Capture a problem with a photo to get started."
-          : "No issues match these filters. Try Status: Unresolved or All.";
+      copy.textContent =
+        "No issues match these filters. Try Status: Unresolved or All.";
+      els.emptyEl.replaceChildren(copy);
     }
     return;
   }

@@ -63,10 +63,14 @@ export function getActiveWorkspace(): WorkspaceId {
  * Switch visible workspace. Keeps all panels in the DOM so capture form,
  * AI proposal, board filters, selection, and diagnostics state survive.
  */
-export function showWorkspace(next: WorkspaceId): void {
+export function showWorkspace(
+  next: WorkspaceId,
+  options: { moveFocus?: boolean } = {},
+): void {
   if (!WORKSPACES.includes(next)) {
     return;
   }
+  const moveFocus = options.moveFocus !== false;
   activeWorkspace = next;
   syncPageChrome(next);
 
@@ -88,7 +92,11 @@ export function showWorkspace(next: WorkspaceId): void {
     if (!target.hasAttribute("tabindex")) {
       target.setAttribute("tabindex", "-1");
     }
-    target.focus({ preventScroll: true });
+    // Initial bootstrap should not steal focus (avoids a full-page focus rectangle
+    // on Ctrl+F5). User-driven navigation still moves focus for assistive tech.
+    if (moveFocus) {
+      target.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -98,22 +106,25 @@ export function initializeProductShell(): void {
   );
 
   for (const tab of tabs) {
-    tab.addEventListener("click", () => {
+    tab.addEventListener("click", (event) => {
       const workspace = tab.dataset.workspace as WorkspaceId | undefined;
       if (workspace) {
-        showWorkspace(workspace);
+        // Mouse clicks (detail >= 1) must not focus the full-page panel — that
+        // paints an unwanted outer rectangle in Chrome. Keyboard activation
+        // (detail === 0) still moves focus for assistive tech.
+        showWorkspace(workspace, { moveFocus: event.detail === 0 });
       }
     });
   }
 
   document.querySelectorAll<HTMLElement>("[data-workspace-jump]").forEach((el) => {
-    el.addEventListener("click", () => {
+    el.addEventListener("click", (event) => {
       const workspace = el.dataset.workspaceJump as WorkspaceId | undefined;
       if (workspace) {
-        showWorkspace(workspace);
+        showWorkspace(workspace, { moveFocus: event.detail === 0 });
       }
     });
   });
 
-  showWorkspace("home");
+  showWorkspace("home", { moveFocus: false });
 }

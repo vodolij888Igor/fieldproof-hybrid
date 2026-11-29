@@ -741,65 +741,66 @@
 
               <p id="gate42-status" class="banner banner-inline" data-kind="info" role="status" aria-live="polite"></p>
 
-              <div class="board-layout">
-                <div class="board-column">
-                  <div class="board-toolbar">
-                    <div class="board-filters">
-                      <label class="field">
-                        <span class="field-label">Status</span>
-                        <select id="gate42-filter-status"></select>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Blocker</span>
-                        <select id="gate42-filter-blocker">
-                          <option value="ALL">All</option>
-                          <option value="YES">Blocker only</option>
-                          <option value="NO">Non-blocker only</option>
-                        </select>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Responsible</span>
-                        <select id="gate42-filter-responsible"></select>
-                      </label>
-                      <button type="button" id="gate42-refresh" class="secondary">
-                        Refresh board
+              <div class="board-workspace">
+                <div class="board-toolbar">
+                  <div class="board-filters">
+                    <label class="field">
+                      <span class="field-label">Status</span>
+                      <select id="gate42-filter-status"></select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Blocker</span>
+                      <select id="gate42-filter-blocker">
+                        <option value="ALL">All</option>
+                        <option value="YES">Blocker only</option>
+                        <option value="NO">Non-blocker only</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Responsible</span>
+                      <select id="gate42-filter-responsible"></select>
+                    </label>
+                    <button type="button" id="gate42-refresh" class="secondary">
+                      Refresh board
+                    </button>
+                  </div>
+                  <div class="board-view-controls" aria-label="Board view controls">
+                    <p id="gate42-issue-count" class="board-issue-count">0 issues</p>
+                    <div class="board-view-toggles" role="group" aria-label="View mode (visual only)">
+                      <button
+                        type="button"
+                        class="board-view-btn is-active"
+                        aria-pressed="true"
+                        title="List view"
+                        id="board-view-list"
+                      >
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path d="M5 7h14M5 12h14M5 17h14" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="board-view-btn"
+                        aria-pressed="false"
+                        disabled
+                        aria-disabled="true"
+                        title="Board columns view is visual chrome only"
+                        id="board-view-columns"
+                      >
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <rect x="4" y="5" width="5" height="14" rx="1.2" />
+                          <rect x="10.5" y="5" width="5" height="14" rx="1.2" />
+                          <rect x="17" y="5" width="3" height="14" rx="1.2" />
+                        </svg>
                       </button>
                     </div>
-                    <div class="board-view-controls" aria-label="Board view controls">
-                      <p id="gate42-issue-count" class="board-issue-count">0 issues</p>
-                      <div class="board-view-toggles" role="group" aria-label="View mode (visual only)">
-                        <button
-                          type="button"
-                          class="board-view-btn is-active"
-                          aria-pressed="true"
-                          title="List view"
-                          id="board-view-list"
-                        >
-                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                            <path d="M5 7h14M5 12h14M5 17h14" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          class="board-view-btn"
-                          aria-pressed="false"
-                          disabled
-                          aria-disabled="true"
-                          title="Board columns view is visual chrome only"
-                          id="board-view-columns"
-                        >
-                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                            <rect x="4" y="5" width="5" height="14" rx="1.2" />
-                            <rect x="10.5" y="5" width="5" height="14" rx="1.2" />
-                            <rect x="17" y="5" width="3" height="14" rx="1.2" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
                   </div>
+                </div>
 
+                <div class="board-layout">
+                <div class="board-column">
                   <div id="gate42-list" class="issue-list" aria-label="Issue board"></div>
-                  <p id="gate42-empty" class="empty-state" data-kind="info" hidden></p>
+                  <div id="gate42-empty" class="empty-state" data-kind="info" hidden></div>
                 </div>
 
                 <div class="detail-column">
@@ -1034,6 +1035,7 @@
                     <strong>Select an issue</strong>
                     <span>You’ll see the photo, status, owner, and what to do next.</span>
                   </p>
+                </div>
                 </div>
               </div>
             </section>

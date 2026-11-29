@@ -111,18 +111,24 @@ function updateSidebarReadyStatus(): void {
   }
 
   if (productionVisitor) {
-    panel.classList.add("is-warn");
-    titleEl.textContent = status.authUid
-      ? "Visitor connected"
-      : "Visitor mode";
-    metaEl.textContent = status.authUid
-      ? localhost
-        ? "Anonymous Auth · Firestore (writes closed)"
-        : "Anonymous Auth · Production Firestore (writes closed)"
-      : "Auth UID not verified · writes closed";
-    if (infoEl) {
-      infoEl.title =
-        "Visitor Auth/Firestore configured. Writes remain refused while rules stay deny-all. Hybrid AI availability is not asserted here.";
+    if (status.authUid) {
+      panel.classList.add("is-ready");
+      titleEl.textContent = "Visitor connected";
+      metaEl.textContent = localhost
+        ? "Anonymous Auth · Firestore"
+        : "Anonymous Auth · Production Firestore";
+      if (infoEl) {
+        infoEl.title =
+          "Visitor Auth session ready against production Firestore. Live write success is verified in a separate gate — this status does not claim CRUD PASS. Hybrid AI availability is not asserted here.";
+      }
+    } else {
+      panel.classList.add("is-warn");
+      titleEl.textContent = "Visitor mode";
+      metaEl.textContent = "Auth UID not verified · session incomplete";
+      if (infoEl) {
+        infoEl.title =
+          "Visitor Auth/Firestore configured but Anonymous Auth UID is not ready yet. Hybrid AI availability is not asserted here.";
+      }
     }
     return;
   }

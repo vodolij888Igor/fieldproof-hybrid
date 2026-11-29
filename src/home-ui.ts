@@ -203,6 +203,22 @@ function renderHomeRecentMessage(
   const note = document.createElement("p");
   note.className = `home-recent-message home-recent-message--${kind}`;
   note.textContent = message;
+
+  if (kind === "empty") {
+    const wrap = document.createElement("div");
+    wrap.className = "home-recent-empty";
+    const cta = document.createElement("button");
+    cta.type = "button";
+    cta.className = "secondary home-recent-empty-cta";
+    cta.textContent = "Capture an issue";
+    cta.addEventListener("click", () => {
+      showWorkspace("capture");
+    });
+    wrap.append(note, cta);
+    list.replaceChildren(wrap);
+    return;
+  }
+
   list.replaceChildren(note);
 }
 
