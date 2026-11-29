@@ -24,7 +24,7 @@ export function modeMayUseCloud(mode: CloudCapableMode): boolean {
 
 export const HYBRID_ANALYZE_DISCLOSURE_TEXT =
   "Before your first Analyze\n\n" +
-  "FieldProof uses Firebase AI Logic hybrid inference. It tries the AI model built into this " +
+  "UnfiniTRA AI uses Firebase AI Logic hybrid inference. It tries the AI model built into this " +
   "browser first. If no on-device model is available, the selected photo, your note and the " +
   "location text are sent to Google's cloud AI (Gemini via Firebase AI Logic) for this request, " +
   "automatically. Usage charges may apply under the Firebase / Google AI plan.\n\n" +

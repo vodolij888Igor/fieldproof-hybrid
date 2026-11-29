@@ -13,7 +13,7 @@ const PAGE_COPY: Record<
   { kicker: string; title: string; subtitle: string }
 > = {
   home: {
-    kicker: "FieldProof Hybrid",
+    kicker: "UnfiniTRA AI",
     title: "Home",
     subtitle: "Capture issues, review AI drafts, and keep unfinished field work visible.",
   },

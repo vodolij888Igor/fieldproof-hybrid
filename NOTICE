@@ -1,8 +1,18 @@
-FieldProof Hybrid
-Copyright 2026 the copyright holders of the FieldProof Hybrid competition repository.
+UnfiniTRA AI
+(competition repository technical id: fieldproof-hybrid)
+Copyright 2026 the copyright holders of this competition repository.
 
 This product includes software developed for the Google #BuildHybridAI 2026
-competition entry "FieldProof Hybrid — AI-Powered Field Work & Exception Control."
+competition entry publicly branded
+"UnfiniTRA AI — AI-Powered Unfinished Work & Exception Control"
+by KOSYLORD SYSTEMS.
+
+Historical public names:
+- Through GATE 6.3U: "FieldProof Hybrid"
+- GATE 6.3V interim: "KOSYLORD UnfinTRA AI" / "KOSYLORD UnfiniTRA AI"
+- GATE 6.4A (2026-11-29): public product name locked to "UnfiniTRA AI"
+
+See docs/REBRANDING_CHANGELOG.md. No functional scope change accompanied the rename.
 
 Licensed under the Apache License, Version 2.0. See the LICENSE file.
 
@@ -10,9 +20,9 @@ Licensed under the Apache License, Version 2.0. See the LICENSE file.
 Competition repository vs commercial product
 
 Apache License 2.0 was approved by the founder on 2026-11-25 for this
-FieldProof Hybrid competition repository only.
+competition repository only (then publicly named FieldProof Hybrid).
 
-Future KOSYLORD SYSTEMS commercial products, trademarks, and proprietary
+Broader KOSYLORD SYSTEMS commercial products, trademarks, and proprietary
 extensions are separate and are not licensed by this NOTICE or LICENSE unless
 explicitly stated in a future agreement.
 
@@ -38,4 +48,3 @@ their respective owners. Use of those services is governed by their terms.
 
 Runtime dependencies (for example the Firebase JavaScript SDK) retain their own
 licenses as declared by their packages; see package.json / package-lock.json.
-This NOTICE does not modify those licenses.

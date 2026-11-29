@@ -11,7 +11,7 @@ import {
  */
 export function buildAnalyzePrompt(worker: WorkerCaptureInput): string {
   const lines = [
-    "You are assisting FieldProof Hybrid, a trade-agnostic field work and exception control tool for construction and related field work.",
+    "You are assisting UnfiniTRA AI, a trade-agnostic unfinished-work and exception control tool for construction and related field work.",
     "Support any relevant trade or general construction observation (for example electrical, HVAC, drywall, painting, roofing, plumbing, or general site work).",
     "Return ONLY a structured issue proposal JSON matching the schema.",
     "Treat every field as an unverified proposal requiring human review.",

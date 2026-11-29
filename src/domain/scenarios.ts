@@ -1,7 +1,7 @@
 /**
  * Demo example presets for Capture Issue.
  *
- * FieldProof Hybrid is trade-agnostic Field Work & Exception Control.
+ * UnfiniTRA AI is trade-agnostic Unfinished Work & Exception Control.
  * These three cases illustrate the product; they do not define or limit it.
  * AI inference is never faked from presets.
  */

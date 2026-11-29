@@ -1,6 +1,8 @@
 # Demo illustration assets — provenance
 
-These files are **synthetic AI-generated photographs** created for FieldProof Hybrid competition MVP UI and Hybrid fixture demos.
+These files are **synthetic AI-generated photographs** created for the competition
+MVP UI and Hybrid fixture demos (public brand **UnfiniTRA AI**; historical name
+FieldProof Hybrid).
 
 They are **not** real jobsite evidence, customer photos, or employer/client data.
 

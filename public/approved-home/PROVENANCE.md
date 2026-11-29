@@ -1,7 +1,9 @@
 # Approved Home assets — provenance
 
-Founder-approved Home visual surfaces for FieldProof Hybrid competition release.
+Founder-approved Home visual surfaces for the competition release
+(public brand **UnfiniTRA AI**; company KOSYLORD SYSTEMS; historical name FieldProof Hybrid).
 See `docs/APPROVED_HOME_ASSET_MAPPING.md` for the live URL → element mapping.
+Brand mark file bytes must remain unchanged across rebrands.
 
 | File | Role | Current pixels | Notes |
 | --- | --- | --- | --- |

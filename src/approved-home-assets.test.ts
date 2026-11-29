@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -34,6 +35,18 @@ describe("approved Home graphic assets", () => {
 
     const html = readFileSync(resolve(ROOT, "index.html"), "utf8");
     expect(html).toContain('src="/approved-home/brand-mark.png"');
+    expect(html).toContain("<title>UnfiniTRA AI</title>");
+    expect(html).toContain('aria-label="UnfiniTRA AI"');
+    expect(html).toContain('class="brand-title-word"');
+    expect(html).toContain('class="brand-title-unfini">Unfini</span>');
+    expect(html).toContain('class="brand-title-tra">TRA</span>');
+    expect(html).toContain('class="brand-title-ai">AI</span>');
+    expect(html).not.toContain("brand-title-kosylord");
+    expect(html).not.toContain(">KOSYLORD<");
+    expect(html).toContain("AI-Powered Unfinished Work &amp; Exception Control");
+    expect(html).not.toContain('class="brand-tagline"');
+    expect(html).not.toContain("FieldProof Hybrid");
+    expect(html).not.toMatch(/FieldProof(?!-hybrid)/);
     expect(html).toContain('src="/approved-home/hero-approved-worker.jpg"');
     expect(html).toContain('src="/approved-home/capture-card-photo.png"');
     expect(html).toContain('src="/approved-home/board-card-photo.png"');
@@ -42,6 +55,12 @@ describe("approved Home graphic assets", () => {
     expect(html).not.toContain('src="/approved-home/hero-worker.jpg"');
     expect(html).not.toContain("/demo-assets/home-hero-worker.jpg");
     expect(html).not.toContain("sidebar-geo");
+
+    // GATE 6.3V — geometric mark bytes must not change during rebrand.
+    const brandMark = readFileSync(resolve(APPROVED, "brand-mark.png"));
+    expect(createHash("sha256").update(brandMark).digest("hex")).toBe(
+      "cf92e63e2a07e2800dd0959faec6ef4e8e4fbef589618a69b84cdccaf83d32b0",
+    );
 
     const homeUi = readFileSync(resolve(ROOT, "src/home-ui.ts"), "utf8");
     expect(homeUi).toContain("/approved-home/recent-scaffold-photo.png");

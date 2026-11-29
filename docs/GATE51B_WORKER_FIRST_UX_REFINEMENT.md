@@ -1,5 +1,9 @@
 # GATE 51B — Worker-First UX Refinement
 
+> Historical gate evidence. Public product brand as of **2026-11-29 (GATE 6.4A)** is
+> **UnfiniTRA AI** (KOSYLORD SYSTEMS). References to **FieldProof Hybrid** below are
+> preserved for traceability of this gate’s decisions.
+
 **Status:** Complete — awaiting founder review
 **Scope:** UI / UX only (no Firebase architecture, rules, auth, or core data-model changes)
 **Commit / deploy / push:** none

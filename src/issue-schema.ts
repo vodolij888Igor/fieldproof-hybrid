@@ -1,6 +1,6 @@
 import { Schema } from "firebase/ai";
 
-/** Synthetic FieldProof issue proposal schema for GATE 2 structured-output tests. */
+/** Synthetic issue proposal schema for GATE 2 structured-output tests. */
 export const ISSUE_JSON_SCHEMA = Schema.object({
   properties: {
     title: Schema.string(),

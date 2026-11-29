@@ -1,4 +1,8 @@
-# FieldProof Hybrid — Agent instructions
+# UnfiniTRA AI — Agent instructions
+
+Public product name: **UnfiniTRA AI** (GATE 6.4A).
+Company: **KOSYLORD SYSTEMS**.
+Technical Firebase / GitHub identifiers remain **`fieldproof-hybrid`**.
 
 ## Founder Firestore emulator safety (mandatory)
 
