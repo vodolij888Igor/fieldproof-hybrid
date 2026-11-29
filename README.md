@@ -1,27 +1,33 @@
 # UnfiniTRA AI
 
-English **Web / Chrome** competition MVP for Google **#BuildHybridAI 2026**, by **KOSYLORD SYSTEMS**:
+**Live app:** [https://unfinitra-ai.web.app](https://unfinitra-ai.web.app)
+**Try without registration:** open the live app — Firebase **Anonymous Authentication** creates a guest session automatically. No account signup.
+
+On construction and field jobs, unfinished work and exceptions often live only in photos, notes, and memory — until the next trade is blocked and nobody can reconstruct what happened.
+
+**UnfiniTRA AI** is an English **Web / Chrome** competition MVP for Google **#BuildHybridAI 2026**:
 **AI-Powered Unfinished Work & Exception Control**.
 
-Workers capture a field exception (note, location, JPEG/PNG), run **real**
-[Firebase AI Logic Hybrid](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started)
-inference (`PREFER_ON_DEVICE` with controlled cloud recovery), **human-review**
-the unverified AI proposal, then Confirm and Save. Issues persist with a
-**deterministic lifecycle**, audit history, and the **original uploaded photo**
-in Firebase Storage (visitor mode).
+It helps field workers:
 
-This repository is the **competition entry** for the public product **UnfiniTRA AI**.
-Technical Firebase / GitHub identifiers remain `fieldproof-hybrid` for continuity
-(see [docs/REBRANDING_CHANGELOG.md](./docs/REBRANDING_CHANGELOG.md)). A public Hosting
-domain rename and GitHub repository rename are separate founder-approved gates.
+1. **Capture** a field exception (note, location, JPEG/PNG).
+2. Run **real** [Firebase AI Logic Hybrid](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) inference (`PREFER_ON_DEVICE` with controlled cloud recovery) — not a mocked demo model.
+3. **Human-review** the unverified AI proposal, then Confirm and Save.
+4. Keep unfinished work visible with a **deterministic lifecycle**, audit history, and the **original uploaded photo** in Firebase Storage (visitor mode).
+
+Real Hybrid Inference matters because the product uses the official Firebase AI Logic SDK. When an on-device model is available, Analyze can stay on-device; otherwise the SDK can use cloud recovery after **explicit consent**, and the UI shows the SDK-reported `inferenceSource` on each proposal.
+
+This repository is the competition entry: [https://github.com/vodolij888Igor/unfinitra-ai](https://github.com/vodolij888Igor/unfinitra-ai).
+Technical Firebase project ID remains `fieldproof-hybrid` (see [docs/REBRANDING_CHANGELOG.md](./docs/REBRANDING_CHANGELOG.md)).
 
 ## Judge access (live)
 
 | Item | Detail |
 | --- | --- |
-| Live app | https://fieldproof-hybrid.web.app *(temporary legacy technical URL)* |
+| **Live app (primary)** | https://unfinitra-ai.web.app |
+| Legacy Hosting backup | https://fieldproof-hybrid.web.app *(working backup site on the same Firebase project; not the primary judge URL)* |
 | Account | **No registration** — Firebase **Anonymous Authentication** creates a visitor session |
-| Examples | Judges may use the built-in synthetic example photos |
+| Examples | Judges may use the built-in synthetic example photos on Capture Issue |
 | AI proposals | **Unverified drafts** — require human review before Confirm and Save |
 | On-device AI | Verified on **desktop Chrome** (Prompt API / Chrome ≥ 139 prerequisites) |
 | Cloud fallback | Available subject to **explicit consent** and runtime model availability |
@@ -47,8 +53,9 @@ domain rename and GitHub repository rename are separate founder-approved gates.
 | Production lifecycle transitions + audit | **Verified** (founder) |
 | Production Storage JPEG upload + image readback after refresh | **Verified** (founder) |
 | Firebase AI Logic Hybrid | **Verified** — founder observed both `on_device` and `in_cloud` inference sources in tests |
-| Firebase Hosting | **Live** — https://fieldproof-hybrid.web.app |
-| Not claimed in this README | Universal browser coverage; server-side App Check enforcement audit; mobile on-device AI; full production security property proofs beyond visitor-scoped rules + founder-verified flows |
+| Firebase Hosting (primary) | **Live** — https://unfinitra-ai.web.app |
+| Legacy Hosting backup | **Live** — https://fieldproof-hybrid.web.app |
+| Not claimed in this README | Universal browser coverage; independent App Check token validation audit; full new-domain persistence property proofs beyond founder-verified flows; mobile on-device AI |
 
 ## Product workflow
 
@@ -179,7 +186,16 @@ npm run dev
 
 Open `http://localhost:5173` in desktop Chrome.
 
-Production Hosting: https://fieldproof-hybrid.web.app
+Primary production Hosting: https://unfinitra-ai.web.app
+Legacy Hosting backup: https://fieldproof-hybrid.web.app
+
+Intended Hosting deploy (authorized gates only):
+
+```bash
+firebase deploy --only hosting:primary --project fieldproof-hybrid
+```
+
+This deploys the `dist/` SPA to Hosting site `unfinitra-ai` only (see `.firebaserc` target `primary`). It does **not** deploy Firestore or Storage rules.
 
 ## Tests and build
 

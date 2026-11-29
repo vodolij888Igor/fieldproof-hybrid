@@ -1,8 +1,11 @@
 # UnfiniTRA AI — Agent instructions
 
-Public product name: **UnfiniTRA AI** (GATE 6.4A).
+Public product name: **UnfiniTRA AI** (GATE 6.4A / 6.5B).
 Company: **KOSYLORD SYSTEMS**.
-Technical Firebase / GitHub identifiers remain **`fieldproof-hybrid`**.
+GitHub repository: **`https://github.com/vodolij888Igor/unfinitra-ai`**.
+Primary Hosting: **`https://unfinitra-ai.web.app`** (deploy target `hosting:primary`).
+Legacy Hosting backup: `https://fieldproof-hybrid.web.app`.
+Technical Firebase project ID remains **`fieldproof-hybrid`**.
 
 ## Founder Firestore emulator safety (mandatory)
 

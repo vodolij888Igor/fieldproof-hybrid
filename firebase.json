@@ -6,6 +6,7 @@
     "rules": "storage.rules"
   },
   "hosting": {
+    "target": "primary",
     "public": "dist",
     "ignore": [
       "firebase.json",

@@ -1,9 +1,9 @@
 {
-  "name": "fieldproof-hybrid-spike",
+  "name": "unfinitra-ai",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Minimal Firebase AI Logic Hybrid Inference technical validation harness",
+  "description": "UnfiniTRA AI — Google #BuildHybridAI 2026 competition MVP: AI-Powered Unfinished Work & Exception Control with Firebase AI Logic Hybrid Inference",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",

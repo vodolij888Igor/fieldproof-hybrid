@@ -1,5 +1,17 @@
 # Public product rebranding changelog
 
+## 2026-11-29 — GATE 6.5B (documentation + Hosting target)
+
+| Item | Value |
+| --- | --- |
+| Primary public Hosting URL | **`https://unfinitra-ai.web.app`** |
+| Legacy Hosting backup | `https://fieldproof-hybrid.web.app` (working backup; not auto-deployed by `hosting:primary`) |
+| GitHub repository | **`https://github.com/vodolij888Igor/unfinitra-ai`** |
+| Firebase project ID | `fieldproof-hybrid` (unchanged) |
+| Hosting deploy target | `primary` → site ID `unfinitra-ai` |
+| Intended deploy command | `firebase deploy --only hosting:primary --project fieldproof-hybrid` |
+| npm package name | `unfinitra-ai` |
+
 ## 2026-11-29 — GATE 6.4A (founder-approved)
 
 | Item | Value |
@@ -16,13 +28,14 @@
 ### Technical identifiers retained (not renamed)
 
 - Firebase project ID: `fieldproof-hybrid`
-- Firebase Hosting site / domain: `https://fieldproof-hybrid.web.app` (temporary legacy technical URL)
-- GitHub repository: `vodolij888Igor/fieldproof-hybrid` (rename deferred to a later founder gate)
-- npm package / local project identifiers (`fieldproof-hybrid-spike`)
+- Legacy Hosting site / domain: `https://fieldproof-hybrid.web.app` (working backup)
+- Primary Hosting site / domain: `https://unfinitra-ai.web.app`
+- GitHub repository: `vodolij888Igor/unfinitra-ai` (renamed from `fieldproof-hybrid`)
 - Environment variable names (including `FIELDPROOF_*` test harness vars)
 - Firestore / Storage path schemas
 - Auth identifiers, App Check configuration keys, and schema fields
 - Demo fixture paths and historical gate evidence filenames
+- Client custom events such as `fieldproof:issues-changed` (internal; not product branding)
 
 Historical documentation and commit messages that refer to **FieldProof Hybrid** remain as traceability evidence of earlier gates. Current user-facing branding is **UnfiniTRA AI**.
 

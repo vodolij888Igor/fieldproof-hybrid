@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "fieldproof-hybrid"
-  }
+  },
+  "targets": {
+    "fieldproof-hybrid": {
+      "hosting": {
+        "primary": [
+          "unfinitra-ai"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

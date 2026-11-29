@@ -17,7 +17,9 @@ GATE 5.1 prepares configuration and safety evidence only.
 
 3. **App Check + reCAPTCHA Enterprise domains**
    - Register Firebase Hosting domains for the production reCAPTCHA Enterprise key
-     - `fieldproof-hybrid.web.app`
+     - `unfinitra-ai.web.app` *(primary)*
+     - `unfinitra-ai.firebaseapp.com` *(if used)*
+     - `fieldproof-hybrid.web.app` *(legacy backup)*
      - `fieldproof-hybrid.firebaseapp.com`
      - any custom domain later attached to Hosting
    - **Never** add `localhost` to the production reCAPTCHA key
@@ -35,9 +37,10 @@ GATE 5.1 prepares configuration and safety evidence only.
    - Real `VITE_FIREBASE_*` + `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` for `fieldproof-hybrid` remain in founder local/CI env
    - Then: `npm run verify:production-build` (release build already runs verify)
 
-6. **Authorize first Hosting deploy (later gate)**
-   - Intended command shape: `firebase deploy --only hosting --project fieldproof-hybrid`
-   - Do **not** include Firestore rules deploy until deny-all replacement is authorized
+6. **Authorize Hosting deploy (later gate)**
+   - Intended command shape: `firebase deploy --only hosting:primary --project fieldproof-hybrid`
+   - Target `primary` maps to Hosting site `unfinitra-ai` only (legacy `fieldproof-hybrid` site is not auto-deployed)
+   - Do **not** include Firestore rules deploy until separately authorized
    - Client still refuses production Firestore writes until a dedicated write gate
 
 7. **Post-deploy Hybrid smoke (hosted Chrome)**

@@ -2,7 +2,8 @@
 
 > Historical gate evidence. Public product brand as of **2026-11-29 (GATE 6.4A)** is
 > **UnfiniTRA AI** (KOSYLORD SYSTEMS). Hosting status in this document reflects 2026-11-24
-> and is superseded by later release gates (live Hosting at https://fieldproof-hybrid.web.app).
+> and is superseded by later release gates (primary Hosting: https://unfinitra-ai.web.app;
+> legacy backup: https://fieldproof-hybrid.web.app).
 
 FieldProof Hybrid · Google #BuildHybridAI 2026
 Report date: 2026-11-24
