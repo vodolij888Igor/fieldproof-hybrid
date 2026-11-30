@@ -1,193 +1,275 @@
+<div align="center">
+
+<img src="docs/readme-media/brand-mark.png" alt="UnfiniTRA AI mark" width="72" />
+
 # UnfiniTRA AI
 
-**Live app:** [https://unfinitra-ai.web.app](https://unfinitra-ai.web.app)
-**Try without registration:** open the live app — Firebase **Anonymous Authentication** creates a guest session automatically. No account signup.
+### AI-Powered Unfinished Work & Exception Control
 
-On construction and field jobs, unfinished work and exceptions often live only in photos, notes, and memory — until the next trade is blocked and nobody can reconstruct what happened.
+**Capture what is unfinished. Understand what is blocking progress.<br/>
+Keep every issue visible until a person verifies completion.**
 
-**UnfiniTRA AI** is an English **Web / Chrome** competition MVP for Google **#BuildHybridAI 2026**:
-**AI-Powered Unfinished Work & Exception Control**.
+English **Web / Chrome** competition MVP for Google **[#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/rules)** — powered by real [Firebase AI Logic Hybrid Inference](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
 
-It helps field workers:
+[**Live demo**](https://unfinitra-ai.web.app) · [**Source**](https://github.com/vodolij888Igor/unfinitra-ai) · [**Apache-2.0**](./LICENSE)
 
-1. **Capture** a field exception (note, location, JPEG/PNG).
-2. Run **real** [Firebase AI Logic Hybrid](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) inference (`PREFER_ON_DEVICE` with controlled cloud recovery) — not a mocked demo model.
-3. **Human-review** the unverified AI proposal, then Confirm and Save.
-4. Keep unfinished work visible with a **deterministic lifecycle**, audit history, and the **original uploaded photo** in Firebase Storage (visitor mode).
+<em>No registration — Anonymous Authentication opens a guest session automatically.</em>
 
-Real Hybrid Inference matters because the product uses the official Firebase AI Logic SDK. When an on-device model is available, Analyze can stay on-device; otherwise the SDK can use cloud recovery after **explicit consent**, and the UI shows the SDK-reported `inferenceSource` on each proposal.
+<br/>
 
-This repository is the competition entry: [https://github.com/vodolij888Igor/unfinitra-ai](https://github.com/vodolij888Igor/unfinitra-ai).
-Technical Firebase project ID remains `fieldproof-hybrid` (see [docs/REBRANDING_CHANGELOG.md](./docs/REBRANDING_CHANGELOG.md)).
+<img src="docs/readme-media/01-home.png" alt="UnfiniTRA AI Home screen with approved brand, hero, and How it Works" width="100%" />
 
-## Judge access (live)
+<p><sub>Production Home — https://unfinitra-ai.web.app</sub></p>
 
-| Item | Detail |
+</div>
+
+---
+
+## The problem
+
+On construction and field jobs, work is constantly interrupted by missing materials, inaccessible areas, damaged components, and trade dependencies.
+
+Those exceptions often disappear into phone photos, chat threads, handwritten notes, and memory. A job can look complete while unfinished work is still blocking the next trade — and nobody can reconstruct what happened.
+
+UnfiniTRA AI exists to make unfinished work **visible, reviewable, and trackable** until a person verifies completion.
+
+---
+
+## The solution
+
+| Step | What happens |
 | --- | --- |
-| **Live app (primary)** | https://unfinitra-ai.web.app |
-| Legacy Hosting backup | https://fieldproof-hybrid.web.app *(working backup site on the same Firebase project; not the primary judge URL)* |
-| Account | **No registration** — Firebase **Anonymous Authentication** creates a visitor session |
-| Examples | Judges may use the built-in synthetic example photos on Capture Issue |
-| AI proposals | **Unverified drafts** — require human review before Confirm and Save |
-| On-device AI | Verified on **desktop Chrome** (Prompt API / Chrome ≥ 139 prerequisites) |
-| Cloud fallback | Available subject to **explicit consent** and runtime model availability |
-| Isolation | Judge sessions do **not** automatically share another visitor’s issues |
+| **Capture** | Worker attaches a JPEG/PNG, writes a short note, and records location |
+| **Analyze** | Real Firebase AI Logic Hybrid Inference proposes a structured issue draft |
+| **Review** | A person edits, confirms, or rejects the unverified proposal |
+| **Track** | Issues persist with blockers, ownership/readiness labels, and filters |
+| **Verify** | Human-driven lifecycle transitions + append-only audit history |
 
-## License and IP boundary
+**AI proposes. Humans decide. The system tracks.**
 
-- **License:** [Apache License 2.0](./LICENSE) (full official text).
-- **Founder approval:** Apache-2.0 approved **2026-11-25** for this competition repository only (historical public name: FieldProof Hybrid; current public name: **UnfiniTRA AI**).
-- **NOTICE:** See [NOTICE](./NOTICE) for copyright, synthetic-media provenance, and trademark notes.
-- **Commercial separation:** Broader **KOSYLORD SYSTEMS** commercial products remain separate unless explicitly stated. Do not assume this Apache grant covers unrelated commercial IP, trademarks, or private data.
-- Synthetic demo/Home assets: see `public/demo-assets/PROVENANCE.md` and `public/approved-home/PROVENANCE.md`.
+AI does **not** certify safety, perform physical inspection, or close work on its own.
 
-## Release posture (honest)
+---
 
-| Area | Status |
+## Product walkthrough
+
+### 1. Capture the exception
+
+Load a photo (or a synthetic practice example), describe what you see, and set the worker location. Location stays **authoritative** — AI does not overwrite it on confirm.
+
+<img src="docs/readme-media/02-capture-issue.png" alt="Capture Issue with example pipe photo, worker note, location, and Analyze with AI" width="100%" />
+
+<p><sub>Production Capture Issue — practice example loaded (not a real jobsite photo). Analyze was not run for this documentation capture.</sub></p>
+
+### 2. Human review before anything is saved
+
+Every proposal is an **unverified draft**. Editable fields, Confirm, and Reject keep people in control.
+
+<img src="docs/readme-media/04-human-review.png" alt="Human review panel with TEST PROPOSAL banner stating not AI inference" width="100%" />
+
+<p><sub><strong>Isolated synthetic UI fixture</strong> (local judge emulator). Banner explicitly reads <code>TEST PROPOSAL — NOT AI INFERENCE</code>. This documents the review controls — not a live Hybrid SDK response.</sub></p>
+
+### 3. Track unfinished work on the Issue Board
+
+Confirmed issues appear on the board with status, blocker flag, location, and next action.
+
+<img src="docs/readme-media/05-issue-board.png" alt="Issue Board with Missing Pipe Coupling OPEN blocker and detail overview" width="100%" />
+
+<p><sub><strong>Isolated synthetic demo</strong> (Anonymous Auth + judge emulator). Demo sample <code>demo-sample-missing-pipe-coupling</code> — not production visitor data.</sub></p>
+
+### 4. Ownership, readiness, and lifecycle
+
+Responsible person and readiness are human-entered labels (simulation UI — not production RBAC). Lifecycle actions are human-initiated through the normal UI — AI cannot authorize status changes.
+
+<img src="docs/readme-media/06-issue-detail.png" alt="Issue detail Lifecycle tab showing Human Lifecycle Actions with OPEN status and Apply Transition" width="100%" />
+
+<p><sub>Isolated synthetic demo — Lifecycle controls before transition (<code>OPEN</code>, next status <code>BLOCKED</code>, Apply Transition).</sub></p>
+
+<img src="docs/readme-media/06b-lifecycle-after-transition.png" alt="Issue Board after genuine OPEN to BLOCKED lifecycle transition via UI" width="100%" />
+
+<p><sub>Same isolated session after a real UI transition: board + detail show <code>BLOCKED</code> (not a direct Firestore edit).</sub></p>
+
+### 5. Audit history stays attached
+
+Every create/transition records who acted, when, and how the record was formed — including a truthful `inferenceSource` marker on create events.
+
+<img src="docs/readme-media/07-audit-history.png" alt="Audit History showing Status transition OPEN to BLOCKED and synthetic create event" width="100%" />
+
+<p><sub>Isolated synthetic demo — Audit History after the UI transition: <code>Status transition</code> (<code>OPEN → BLOCKED</code>, actor Demo Foreman A) plus the original create event marked <code>SYNTHETIC DEMO SAMPLE — NOT AI INFERENCE</code>.</sub></p>
+
+---
+
+## Real Hybrid AI — the competition differentiator
+
+UnfiniTRA AI uses the official **Firebase AI Logic** JavaScript SDK with hybrid inference — not a mocked model and not a screenshot of fake output.
+
+### What the product actually does
+
+- Package: `firebase` ^12.5+ (`firebase/ai`, App Check, Auth, Firestore, Storage)
+- Init: `getAI` + `GoogleAIBackend` + `getGenerativeModel` with hybrid `InferenceMode`
+- Product Analyze uses **`InferenceMode.PREFER_ON_DEVICE`**
+- Per Firebase docs/SDK behavior, this mode can use the **cloud model when no on-device model is available**
+- Before the first Analyze of a session, the user sees a **cloud-processing disclosure** and must accept; declining sends nothing
+- The SDK-reported **`inferenceSource`** is shown on proposals (`on_device` or `in_cloud`)
+- Controlled recovery may request **`ONLY_IN_CLOUD`** only after a separate explicit confirmation
+- App Check uses **reCAPTCHA Enterprise** in production (`debug` provider is localhost DEV-only)
+
+### Why hybrid matters here
+
+| Mode | Value for field exceptions |
 | --- | --- |
-| Local Chrome + Firebase emulators | Functional (founder-accepted) |
-| Unit / rules / judge / storage-rules tests + production build verify | Functional |
-| Deployable visitor-scoped `firestore.rules` / `storage.rules` | In use for production visitor paths; continuously verified by isolated emulator rules tests |
-| Production Anonymous Auth | **Verified** — new guest sessions work on the live Hosting site |
-| Production Firestore create / readback | **Verified** (founder) |
-| Production lifecycle transitions + audit | **Verified** (founder) |
-| Production Storage JPEG upload + image readback after refresh | **Verified** (founder) |
-| Firebase AI Logic Hybrid | **Verified** — founder observed both `on_device` and `in_cloud` inference sources in tests |
-| Firebase Hosting (primary) | **Live** — https://unfinitra-ai.web.app |
-| Legacy Hosting backup | **Live** — https://fieldproof-hybrid.web.app |
-| Not claimed in this README | Universal browser coverage; independent App Check token validation audit; full new-domain persistence property proofs beyond founder-verified flows; mobile on-device AI |
+| **`on_device`** | Keeps photo + note on the device when Chrome’s on-device model is available |
+| **`in_cloud`** | Preserves Analyze availability when on-device is missing — only after consent |
 
-## Product workflow
+On-device inference requires **desktop Chrome ≥ 139** and the Prompt API multimodal flag. Availability depends on the machine and model download state. This app does **not** claim universal offline operation.
 
-1. **Home** — brand-locked landing; Recent Field Issues (max 3) from the same persisted store as the Board.
-2. **Capture Issue** — upload/take JPEG or PNG (or synthetic demo fixtures), enter worker note + location.
-3. **Analyze with AI** — Firebase AI Logic Hybrid `InferenceMode.PREFER_ON_DEVICE` multimodal structured proposal.
-4. **Human review** — edit title/description/category/blocker/next action. Worker location stays authoritative. AI output is an **unverified proposal**.
-5. **Confirm and Save** or **Reject** — Confirm writes one OPEN issue + audit; Reject writes nothing.
-6. **Issue Board / Detail** — filters, search, ownership/readiness, lifecycle transitions, audit trail.
-7. **Photos (visitor mode)** — after Confirm, exact user JPEG/PNG bytes upload to Storage under `visitors/{uid}/issues/{issueId}/evidence/original.jpg|png` (≤ 5 MiB).
+### Verified evidence (honest)
 
-### What AI does **not** do
+- Founder-verified production runs observed both **`on_device`** and **`in_cloud`** inference sources.
+- New branded domain successfully returned a real cloud inference response (founder-verified).
+- Documentation screenshots in this README **intentionally do not** invoke paid Analyze solely for media. Hybrid Diagnostics below shows the production connection panel with **App Check debug mode: off** and empty inference fields until a check is run.
 
-- AI does **not** perform physical safety verification, certification, or automatic closeout.
-- Lifecycle transitions are **human-driven** and deterministic; demo Worker / Foreman / Verifier labels are **simulation UI**, not real Auth RBAC.
+<img src="docs/readme-media/08-hybrid-diagnostics.png" alt="Diagnostics connection status on production showing App Check debug mode off" width="100%" />
 
-## Firebase AI Logic Hybrid (actual SDK usage)
+<p><sub>Production Diagnostics — connection metadata only. No diagnostic AI buttons were pressed for this capture.</sub></p>
 
-- Package: `firebase` ^12.5+ (`firebase/app`, `firebase/app-check`, `firebase/ai`, `firebase/firestore`, `firebase/auth`, `firebase/storage` as used).
-- Init: `getAI` + `GoogleAIBackend` + `getGenerativeModel` with hybrid `InferenceMode`.
-- Product Analyze requests **`PREFER_ON_DEVICE`**. Per the SDK, this mode **automatically uses the cloud model when no on-device model is available**. Before the first Analyze of a session the user sees a disclosure and must accept cloud processing when needed; declining sends nothing. The SDK-reported `inferenceSource` is shown on every proposal.
-- Controlled recovery may request **`ONLY_IN_CLOUD`** only after a separate **explicit per-request confirmation**.
-- App Check: `initializeAppCheck` with **reCAPTCHA Enterprise** provider.
+---
 
-On-device inference requires **desktop Chrome ≥ 139** and the Prompt API multimodal flag. Availability depends on the user’s machine and model download state.
+## Human-in-the-loop safety
 
-## Photo persistence
+- AI output is always an **unverified proposal**
+- Worker location from capture remains authoritative
+- Confirm writes one OPEN issue + audit; Reject writes nothing
+- Demo Worker / Foreman / Verifier labels are **simulation UI**, not real Auth RBAC
+- AI cannot authorize lifecycle transitions or mark work verified-closed
 
-| Mode | User-upload photo after Confirm |
+---
+
+## Issue lifecycle
+
+Human-driven states implemented in the product:
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN: Confirm and Save
+  OPEN --> BLOCKED: Worker/Foreman
+  BLOCKED --> READY_TO_RESUME: Foreman
+  READY_TO_RESUME --> WORK_REPORTED_DONE: Worker
+  WORK_REPORTED_DONE --> PENDING_VERIFICATION: Worker/Foreman
+  PENDING_VERIFICATION --> VERIFIED_CLOSED: Verifier
+  PENDING_VERIFICATION --> REOPENED: Verifier/Foreman
+  VERIFIED_CLOSED --> REOPENED: Foreman/Verifier
+  REOPENED --> BLOCKED: Worker/Foreman
+  REOPENED --> READY_TO_RESUME: Foreman
+```
+
+Blockers, readiness text, and audit events stay attached to the issue so unfinished work cannot silently vanish.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph Browser["Desktop Chrome — browser / client"]
+    UI[Browser UI<br/>Home · Capture · Board · Diagnostics]
+    HybridSDK[Firebase AI Logic Hybrid SDK<br/>runs in the client]
+    OnDevice[On-device model<br/>executes in desktop Chrome]
+    AuthClient[Firebase Authentication<br/>Anonymous Auth client]
+    AppCheck[App Check client<br/>reCAPTCHA Enterprise]
+  end
+
+  subgraph Consent["Consent-controlled cloud use"]
+    Disclose[Cloud-processing disclosure<br/>accept before any cloud Analyze request]
+  end
+
+  subgraph FirebaseCloud["Firebase project fieldproof-hybrid"]
+    CloudGemini[Cloud Gemini inference<br/>Firebase AI Logic backend]
+    FS[(Cloud Firestore<br/>visitors/uid/issues + audit)]
+    ST[(Cloud Storage<br/>evidence photos)]
+    Host[Firebase Hosting<br/>unfinitra-ai.web.app]
+  end
+
+  Host --> UI
+  UI --> HybridSDK
+  HybridSDK -->|"PREFER_ON_DEVICE"| OnDevice
+  UI -->|"before cloud Analyze"| Disclose
+  Disclose -->|"accepted — then cloud request"| HybridSDK
+  HybridSDK -->|"cloud path after consent"| CloudGemini
+  UI --> AuthClient --> FS
+  UI --> ST
+  AppCheck --> HybridSDK
+  AppCheck --> CloudGemini
+```
+
+On-device inference runs **inside desktop Chrome**, not inside Firebase Cloud. Cloud Gemini is used only after the user accepts the cloud-processing disclosure — consent happens before the cloud inference request is sent.
+
+| Layer | Implementation |
 | --- | --- |
-| **Visitor** (Anonymous Auth + visitor paths) | **Persisted** in Storage; Firestore keeps references + `photoEvidenceStatus` (never raw base64 in Firestore) |
-| **Legacy** founder Firestore emulator (`:8080`, no Auth UID) | Photo Storage **not available** |
-| **Production Hosting** | Real Storage on the production app; founder-verified JPEG upload and reload |
+| UI | TypeScript, Vite, product shell (Home / Capture / Board / Diagnostics) |
+| AI | Firebase AI Logic Hybrid · `PREFER_ON_DEVICE` · structured JSON proposal |
+| Auth | Firebase Anonymous Authentication (no signup) |
+| Data | Visitor-scoped Firestore `visitors/{uid}/issues` + audit |
+| Photos | Cloud Storage under `visitors/{uid}/issues/{issueId}/evidence/…` (≤ 5 MiB) |
+| Hosting | Firebase Hosting site `unfinitra-ai` → https://unfinitra-ai.web.app |
 
-Synthetic fixture illustrations remain labeled **Example**.
+Technical Firebase project ID remains `fieldproof-hybrid`. Legacy Hosting backup: https://fieldproof-hybrid.web.app
 
-## Anonymous visitor isolation
+---
 
-Issues and evidence live under `visitors/{uid}/…`. Each anonymous Auth UID only sees **its own** visitor subtree (per deployable rules, proven in isolated emulator tests). Restoring emulator exports does **not** restore a browser’s anonymous session.
+## Try the live demo
 
-## Requirements
+1. Open **[https://unfinitra-ai.web.app](https://unfinitra-ai.web.app)**
+2. Wait for **Visitor connected** (Anonymous Auth — no registration)
+3. Go to **Capture Issue**
+4. Optionally open **Try with an example photo** and load a synthetic practice case
+5. Read the cloud disclosure, then **Analyze with AI** (may use on-device or cloud)
+6. Review the draft → **Confirm and Save** or **Reject**
+7. Open **Issue Board** → inspect detail, lifecycle, and audit
 
-- Node.js 20+ (tested with Node 24)
-- Desktop Chrome 139+ for on-device Hybrid inference
-- Firebase project with: Web App, Firebase AI Logic (Gemini Developer API), App Check (reCAPTCHA Enterprise), Auth, Firestore, Storage
-- Founder-provided Web config + reCAPTCHA Enterprise **site key** (public client values — do not invent them)
+Guest sessions are **isolated** — judges do not automatically see another visitor’s issues.
 
-### Chrome on-device prerequisites
+**Chrome tip for on-device:** Desktop Chrome ≥ 139, enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart, optionally pre-download the on-device model (see Firebase Hybrid docs).
 
-1. Chrome Desktop ≥ 139
-2. Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`
-3. Restart Chrome
-4. Optionally pre-download the on-device model (see Firebase Hybrid docs)
+---
 
-## Setup
+## Run locally
 
 ```bash
 npm install
-copy .env.example .env.local
-```
-
-Fill `.env.local` from Firebase Console → Project settings → Your apps, and App Check → Apps (reCAPTCHA Enterprise site key).
-
-**Do not invent values. Do not commit `.env.local`.**
-
-### Environment variables (names only)
-
-- `VITE_FIREBASE_API_KEY`
-- `VITE_FIREBASE_AUTH_DOMAIN`
-- `VITE_FIREBASE_PROJECT_ID`
-- `VITE_FIREBASE_STORAGE_BUCKET`
-- `VITE_FIREBASE_MESSAGING_SENDER_ID`
-- `VITE_FIREBASE_APP_ID`
-- `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`
-
-Local emulator / mode flags (see `.env.example`):
-
-- `VITE_USE_FIRESTORE_EMULATOR`
-- `VITE_FIRESTORE_EMULATOR_HOST` / `VITE_FIRESTORE_EMULATOR_PORT`
-- `VITE_PERSISTENCE_MODE` (`legacy` or `visitor`)
-- `VITE_AUTH_EMULATOR_HOST` / `VITE_AUTH_EMULATOR_PORT`
-- `VITE_STORAGE_EMULATOR_HOST` / `VITE_STORAGE_EMULATOR_PORT`
-- `VITE_JUDGE_PROJECT_ID`
-- `VITE_E2E_TEST_PROPOSAL` — **DEV test harness only**; must stay false for production builds
-
-Committed `.env.production` contains **mode policy flags only** (no secrets).
-
-## Firebase emulators
-
-### Legacy Firestore (flat `issues/`, default DEV)
-
-```bash
-npm run emulators:firestore
-```
-
-- Config: `firebase.emulator.json` + open `firestore.emulator.rules` (local-only)
-- Typical: `127.0.0.1:8080`
-
-### Visitor Auth + Firestore + Storage
-
-```bash
-npm run emulators:judge
-```
-
-- Config: `firebase.emulator.judge-integration.json`
-- Project: `demo-fieldproof-judge-integration`
-- Auth `:9098`, Firestore `:8083`, Storage `:9199`, hub `:4403`
-
-Do **not** point visitor mode at founder `:8080`.
-
-## App Check (localhost)
-
-App Check is required for Firebase AI Logic. Localhost cannot pass normal reCAPTCHA attestation.
-
-**Do not add `localhost` to production reCAPTCHA allowed domains.**
-
-On localhost DEV only, the app sets `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true` **before** `initializeAppCheck`. Register that token in Firebase Console → App Check → Manage debug tokens.
-
-- Never commit a concrete debug token UUID.
-- Never display it in the product UI.
-- Production / release builds must not enable the debug provider (`npm run verify:production-build` checks for this).
-
-## Start the app
-
-```bash
+cp .env.example .env.local
 npm run dev
 ```
 
+Windows PowerShell: `Copy-Item .env.example .env.local` (instead of `cp`).
+
 Open `http://localhost:5173` in desktop Chrome.
 
-Primary production Hosting: https://unfinitra-ai.web.app
-Legacy Hosting backup: https://fieldproof-hybrid.web.app
+Fill `.env.local` from Firebase Console (Web app config + reCAPTCHA Enterprise **site key**).
+**Do not invent values. Do not commit `.env.local`.**
+
+### Environment variable names only
+
+`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`
+
+Local emulator / mode flags (see `.env.example`): `VITE_USE_FIRESTORE_EMULATOR`, emulator host/port vars, `VITE_PERSISTENCE_MODE`, `VITE_JUDGE_PROJECT_ID`, `VITE_E2E_TEST_PROPOSAL` (DEV harness only).
+
+### Emulators
+
+```bash
+npm run emulators:firestore   # legacy flat issues/ — typically :8080
+npm run emulators:judge       # visitor Auth+Firestore+Storage on isolated ports
+```
+
+Do **not** point visitor mode at a founder legacy `:8080` session you do not own.
+
+### Production build verify
+
+```bash
+npm test
+npm run build:release
+npm run verify:production-build
+```
 
 Intended Hosting deploy (authorized gates only):
 
@@ -195,41 +277,43 @@ Intended Hosting deploy (authorized gates only):
 firebase deploy --only hosting:primary --project fieldproof-hybrid
 ```
 
-This deploys the `dist/` SPA to Hosting site `unfinitra-ai` only (see `.firebaserc` target `primary`). It does **not** deploy Firestore or Storage rules.
+Deploys `dist/` to Hosting site **`unfinitra-ai` only** (does not deploy Security Rules).
 
-## Tests and build
+---
 
-```bash
-npm test
-npm run build
-npm run verify:production-build
-```
+## Testing & verification (scope)
 
-Emulator-backed suites (never wipe founder data on `:8080`):
+| Area | Status |
+| --- | --- |
+| Unit tests | 237 passing locally (GATE 6.5 era) |
+| Firestore / Storage rules tests | Isolated emulator suites |
+| Production Anonymous Auth | Verified on live Hosting |
+| Production Firestore / Storage / lifecycle | Founder-verified previously |
+| Hybrid `on_device` + `in_cloud` | Founder-observed on real Analyze runs |
+| App Check token deep audit | Not claimed as complete in this README |
+| Universal browser / mobile on-device | Not claimed |
 
-```bash
-npm run test:integration
-npm run test:rules
-npm run test:judge-integration
-npm run test:storage-rules
-npm run test:photo-evidence
-```
+`npm test` does not start emulators or call live paid inference.
 
-`npm test` does **not** start emulators or call live paid inference.
+---
 
-## Controlled cloud fallback
+## Limitations & license
 
-`PREFER_ON_DEVICE` uses the cloud model automatically when the browser has no on-device model; the first Analyze of a session requires the cloud-processing disclosure.
+- On-device AI: desktop Chrome prerequisites; not guaranteed on every machine
+- Cloud Analyze requires consent and may incur Firebase / Google AI usage
+- Visitor data is scoped to the anonymous UID; sessions are not shared automatically
+- AI never certifies physical safety or regulatory compliance
+- Synthetic demo photos are **examples**, not real jobsite evidence — see `public/demo-assets/PROVENANCE.md` and `public/approved-home/PROVENANCE.md`
 
-If on-device inference fails at runtime, the Capture UI may offer cloud recovery. The user must **confirm** before `ONLY_IN_CLOUD` runs.
+**License:** [Apache License 2.0](./LICENSE)
+**Attribution / provenance / trademarks:** [NOTICE](./NOTICE)
 
-Cloud calls still require a valid App Check token and may incur quota/billing on a real Firebase project.
+---
 
-## Security / IP boundaries
+<div align="center">
 
-- Synthetic / licensed demo assets only in the publication tree
-- No employer/client field photos in the intended public commit
-- No credentials or App Check debug token values in git
-- Production Firestore/Storage access is limited to the authenticated visitor’s own paths
-- Demo actor names/roles are **simulations**, not authorization
-- AI proposals are unverified; humans own Confirm and lifecycle decisions
+**UnfiniTRA AI** — unfinished work, kept visible.
+
+[Live demo](https://unfinitra-ai.web.app) · [GitHub](https://github.com/vodolij888Igor/unfinitra-ai)
+
+</div>
